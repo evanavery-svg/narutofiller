@@ -1,20 +1,26 @@
 # Naruto Filler Guide
 
-A small static website that shows which episodes of the **original _Naruto_ anime (episodes 1–220)** are canon and which are filler. Shippuden and Boruto aren't included. It has a watch tracker and a skip-filler guide, and it's an installable **Progressive Web App** that works offline.
+A small static website that shows which episodes of **_Naruto_ (episodes 1–220)** and **_Naruto Shippūden_ (episodes 1–500)** are canon and which are filler. Boruto isn't included. It has a watch tracker and a skip-filler guide, and it's an installable **Progressive Web App** that works offline.
 
 It's plain HTML, CSS and vanilla JavaScript: no frameworks, no build step, no npm.
 
 To keep things simple, the site sorts episodes into just two categories:
 
-| Category | Count | Meaning |
-| --- | ---: | --- |
-| **Canon** | 130 | Tells the manga's story. Watch these. |
-| **Filler** | 90 | Anime-only story that isn't in the manga. Safe to skip. |
+| Category | Naruto | Shippūden | Meaning |
+| --- | ---: | ---: | --- |
+| **Canon** | 130 | 297 | Tells the manga's story. Watch these. |
+| **Filler** | 90 | 203 | Anime-only story that isn't in the manga. Safe to skip. |
 
-"Canon" includes the 56 episodes that Anime Filler List calls *mixed canon/filler*: they adapt manga chapters but add some anime-only scenes. The data file still keeps Anime Filler List's finer split (74 manga canon, 56 mixed, 90 filler, 0 anime canon), so the site could show it again later.
+"Canon" includes the episodes that Anime Filler List calls *mixed canon/filler* (they adapt manga chapters but add some anime-only scenes) and *anime canon*. The data files still keep Anime Filler List's finer split, so the site could show it again later: Naruto has 74 manga canon, 56 mixed, 90 filler and 0 anime canon; Shippūden has 232 manga canon, 64 mixed, 203 filler and 1 anime canon (episode 28).
 
 ## Features
 
+- **Naruto and Shippūden, as two separate shows.** A **Naruto | Shippūden** switch sits at the top of the main screen. Each show has its own episode list, progress, up-next card, ratings, favorites, notes, Plan Tonight, Wrapped, theme songs and Skip-Filler Guide. Switching saves your choice: the current show slides away, the page reloads into the other one (it's instant, since everything is saved on the device), and the new one slides in from that side.
+  - **Shared between the two:** your name, settings and theme, the shared list with your friends, and the **watch streak and calendar**, which count a night of watching either show. The calendar's day list shows both ("You · Shippūden: Ep 12–13").
+  - **Ranks and badges:** Shippūden has its own rank ladder (Genin, Toad Apprentice, Jōnin, Sannin, Sage, Kage, and Hero of the Leaf for every one of its 297 canon episodes) and its own badges (Homecoming, its five big arcs, Team Kakashi, Hero of the Leaf, Believe It! for all 500 and so on). The streak and binge badges are shared, since they count both shows.
+  - **Shippūden's look:** with the default theme its accent is a deeper red-orange instead of Naruto's jumpsuit orange, and its up-next card carries a faint 疾風伝 ("Shippūden"). Other themes keep their own colors.
+  - **On a shared list,** each show is stored separately for each person (Naruto in `p`, `r`, `f`, `n` and `last`; Shippūden in `sp` and `sh`), so the two never overwrite each other. Everyone's streak counts both shows.
+  - **Backups** hold both shows. Restoring a backup made before Shippūden was added leaves your Shippūden progress alone.
 - **Simple, Apple-style design.** It uses the system font (San Francisco on Apple devices), grouped lists like the iPhone Settings app, switches and segmented controls. Naruto orange is the accent color.
   - The main screen has your progress, the **up-next card**, search, the **All / Canon / Filler** control and the episode list grouped by arc.
   - Everything else is in the **⋯** menu at the top right: Mark Several Episodes, the Skip-Filler Guide, Watch Together, Get the App, the two settings, Reset Progress, and where the data comes from.
@@ -140,14 +146,15 @@ sync.js               shared-list sync over Firestore (loaded only when a shared
 firebase-config.js    your Firebase web config (null = sharing off)
 firestore.rules       Firestore security rules to paste into the Firebase console
 firebase.json         points the Firebase CLI / emulator at firestore.rules
-data/episodes.js      const EPISODES = [{ number, title, type }, ...]
+data/episodes.js      const EPISODES = [{ number, title, type, arc, chapters, desc }, ...] and SONGS (Naruto)
+data/shippuden.js     const SHIPPUDEN_EPISODES and SHIPPUDEN_SONGS, the same for Naruto Shippūden
 manifest.json         web app manifest
 service-worker.js     offline copy + network-first (always the newest version when online)
 icons/                Hidden Leaf symbol icons (192, 512, maskable 192/512, Apple 180, favicon, SVG)
 .nojekyll             tells GitHub Pages to serve the files as they are
 tools/                optional developer scripts (not needed to run the site)
-  validate-data.js    checks there are exactly 220 episodes numbered 1–220, every one has an arc, and the
-                      theme songs cover 1–220 with no gaps; prints counts per type
+  validate-data.js    checks both data files: 220 and 500 episodes numbered in order, every one with an arc and a
+                      description, and theme songs that cover every episode with no gaps; prints counts per type
   make-icons.js       draws the leaf logo, regenerates the icons and the logo in the page header (needs Playwright)
   e2e-test.js         end-to-end browser test (needs Playwright)
   monkey-test.js      random-action test: hundreds of random taps, checking the screen matches the saved data
@@ -296,7 +303,13 @@ From then on:
 
 **Theme songs** come from the Fandom wiki too: each episode page's `opening song` and `ending song` fields (retrieved 2026-11-14), with each song's page for its Japanese title and artist. They're stored as ranges in `SONGS` at the end of `data/episodes.js`. Episode 161's page lists no songs; it falls inside the ranges the song pages give (opening 7, ending 11).
 
-**Descriptions** (the `desc` field) were written for this app from the plot synopses on each episode's Fandom wiki page (retrieved 2026-11-15). They're one or two sentences, at most 180 characters, and describe the setup without the outcome. `validate-data.js` checks that every episode has one.
+**Naruto Shippūden** (`data/shippuden.js`) comes from the same two places, retrieved 2026-11-26:
+
+- [Anime Filler List: Naruto Shippuden](https://www.animefillerlist.com/shows/naruto-shippuden) for every episode's number, title and type. Its episode table matches the range lists at the top of the page exactly (232 manga canon, 64 mixed, 203 filler, 1 anime canon).
+- The Fandom wiki's 500 Shippūden episode pages for each episode's arc, manga chapters, opening and ending. Arc names are shortened ("Pain's Assault (Arc)" → "Pain's Assault", "Kakashi's Anbu Arc: The Shinobi That Lives in the Darkness" → "Kakashi's Anbu Arc"). A short run of arc-less filler inside an arc joins that arc (for example episodes 170–171 inside Pain's Assault); otherwise it's "Standalone". Episodes 451–458 list two arcs on the wiki and are grouped under Itachi Shinden. Some arcs come back after a filler arc (Itachi Pursuit Mission, the Fourth Shinobi World War arcs and Birth of the Ten-Tails' Jinchūriki), so they appear as two sections in the list.
+- The 20 openings and 40 endings: their titles, rōmaji and artists come from each song's wiki page.
+
+**Descriptions** (the `desc` field) were written for this app from the plot synopses on each episode's Fandom wiki page (retrieved 2026-11-15). They're one or two sentences, at most 180 characters, and describe the setup without the outcome. Shippūden's 500 were written the same way (retrieved 2026-11-26). `validate-data.js` checks that every episode of both shows has one.
 
 **Manga chapters** for each episode also come from the Fandom wiki (each episode page's `chapters` field). The 90 filler episodes have none.
 
@@ -355,6 +368,13 @@ OK: 220 episodes, numbered 1–220, no gaps or duplicates.
 `node tools/e2e-test.js` copies the site into a `/naruto-filler/` subpath, serves it with `python3 -m http.server`, and drives it with Playwright and Chromium. It checks:
 
 - **Data:** each type's episode list matches Anime Filler List's published range lists, every episode has an arc, and the openings and endings cover 1–220 (`node tools/validate-data.js`).
+- **Naruto | Shippūden:**
+  - the switch shows both, with Naruto selected; switching loads Shippūden's 500 episodes and slides it in from the right, and the arrow keys switch back (sliding in from the left)
+  - each show has its own progress, saved under its own keys; Naruto's is untouched by Shippūden and back again
+  - Shippūden's up-next card is episode 1 with its description and the 疾風伝 mark, and the default theme's accent turns red-orange
+  - its guide counts, its own rank ladder (ending at Hero of the Leaf, 297 canon) and badges (Homecoming), its 20 openings and 40 endings, Wrapped and Mark Several (up to 500)
+  - the streak and the calendar count both shows
+  - a backup holds both shows and restoring brings Shippūden back too, with no JavaScript errors
 - **`file://`:** the page renders, has no errors, doesn't try to register a service worker, and keeps watched episodes.
 - **All / Canon / Filler:** each option shows the right episodes, and a search with no matches shows an empty state.
 - **Search:** case-insensitive title and description matches, number matches, and search combined with the filler filter.
@@ -483,7 +503,7 @@ OK: 220 episodes, numbered 1–220, no gaps or duplicates.
 
 - **Sharing switched off:** the card explains that sharing isn't set up (or, on `file://`, that it needs the hosted site).
 
-`node tools/monkey-test.js [seed] [steps]` does hundreds of random actions against a local server (`python3 -m http.server 8000`) and checks after each one that the screen matches the saved data. It also leaves random reactions and notes, opens the calendar, rank and song lists, plans tonight, switches themes, makes share images, and checks that the rank matches the canon count. Thirty-six runs of 200–250 steps each found no mismatches and no JavaScript errors.
+`node tools/monkey-test.js [seed] [steps]` does hundreds of random actions against a local server (`python3 -m http.server 8000`) and checks after each one that the screen matches the saved data. It also leaves random reactions and notes, opens the calendar, rank and song lists, plans tonight, switches themes, makes share images, **switches between Naruto and Shippūden** (then checks against that show's own saved data and rank ladder), and checks that the rank matches the canon count. Thirty-six runs of 200–250 steps each found no mismatches and no JavaScript errors, and so did the runs since Shippūden was added.
 
 **Speed.** Measured with the CPU slowed 4× (roughly a mid-range phone), every tap responds in under about 100 ms. Typing in search went from 360 ms to 80 ms, and opening the Skip-Filler Guide from 232 ms to 64 ms. What makes the difference:
 - Rows animate only when an arc unfolds, not whenever a filter or search shows them again.
@@ -522,6 +542,7 @@ It checks:
   - ratings and favorites stay per person, and each sees the other's on the episode details
   - a name change reaches the other device
   - reactions and notes reach the other device (in the list and the details), the spoiler shield blurs a note on an episode you haven't seen, and the calendar shows everyone's streaks
+  - **Shippūden on the same list:** each device switches to Shippūden and starts with nothing watched there; what Ana watches reaches Ben; her Shippūden progress, ratings and reactions are saved in their own fields (`sp`, `sh`) while her Naruto ones stay exactly as they were; back on Naruto both lists are unchanged and Naruto's episode 5 doesn't show her Shippūden reaction; and the calendar shows her Shippūden episodes
 - **Race and the shared card:**
   - the race shows on both devices and says who's ahead
   - **With Ana** skips what Ana has seen, says what you still need on your own, and **Watched** (and **Undo**) reach Ana

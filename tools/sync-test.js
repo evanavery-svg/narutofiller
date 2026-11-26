@@ -318,6 +318,43 @@ async function waitFor(fn, timeout = 8000) {
     check("rank: the team shows Ana's rank", await B.page.isVisible("#rank-people") && (await B.page.textContent("#rank-people-list")).includes("Ana") && (await B.page.textContent("#rank-people-list")).includes("Academy Student"));
     await closeSheets(B.page);
 
+    // Naruto Shippūden on the same shared list: its own progress, ratings and notes (fields sp and sh)
+    {
+      const api = `http://${EMULATOR}/v1/projects/${PROJECT}/databases/(default)/documents`;
+      const roomDoc = async () => (await (await fetch(`${api}/rooms/${code}`, { headers: { Authorization: "Bearer owner" } })).json()).fields.members.mapValue.fields;
+      const switchTo = async (pg, show) => {
+        await closeSheets(pg);
+        await Promise.all([pg.waitForNavigation(), pg.click(`#show-switch [data-series="${show}"]`)]);
+        await pg.waitForSelector(show === "shippuden" ? "#ep-500" : "#ep-220", { state: "attached" });
+        await waitFor(async () => (await status(pg)) === "synced", 15000);
+      };
+      const aNaruto = await watchedOf(A.page), bNaruto = await watchedOf(B.page);
+      const before = await roomDoc();
+      const aNarutoRatings = JSON.stringify(before.anaxxxxxxxxx.mapValue.fields.r);
+      await switchTo(A.page, "shippuden");
+      await switchTo(B.page, "shippuden");
+      check("shippuden: on the shared list, nothing watched in Shippūden yet", (await watchedOf(A.page)).length === 0 && (await watchedOf(B.page)).length === 0);
+      await tick(A.page, 5);
+      check("shippuden: Ben sees what Ana watched in Shippūden", (await waitFor(async () => (await B.page.textContent("#partner-text")).startsWith("Ana watched Ep 5"), 10000)) === true, await B.page.textContent("#partner-text"));
+      await A.page.click("#ep-5 .ep-info");
+      await A.page.click('#ep-sheet-stars .star[data-v="4"]');
+      await A.page.click('#ep-sheet-reactions [data-e="🔥"]');
+      await closeSheets(A.page);
+      const doc = await waitFor(async () => { const d = await roomDoc(); const a = d.anaxxxxxxxxx.mapValue.fields; return a.sp && a.sh && a.sh.mapValue.fields.r && a.sh.mapValue.fields.r.mapValue.fields && d; }, 10000);
+      const ana = doc && doc.anaxxxxxxxxx.mapValue.fields;
+      check("shippuden: progress is saved in its own field (sp), Naruto's (p) is untouched", !!(ana && ana.sp.mapValue.fields["5"]) && JSON.stringify(ana.p) === JSON.stringify(before.anaxxxxxxxxx.mapValue.fields.p));
+      check("shippuden: ratings and reactions go in sh, Naruto's stay as they were", !!(ana && ana.sh.mapValue.fields.r.mapValue.fields["5"] && ana.sh.mapValue.fields.n.mapValue.fields["5"]) && JSON.stringify(ana.r) === aNarutoRatings);
+      check("shippuden: Ben sees Ana's Shippūden reaction", (await waitFor(async () => (await B.page.textContent("#ep-5 .ep-meta")).includes("🔥"), 10000)) === true);
+      await switchTo(A.page, "naruto");
+      await switchTo(B.page, "naruto");
+      check("shippuden: back on Naruto, both lists are as they were", same(await watchedOf(A.page), aNaruto) && same(await watchedOf(B.page), bNaruto), `A=${await watchedOf(A.page)} B=${await watchedOf(B.page)}`);
+      check("shippuden: Naruto's episode 5 doesn't show Ana's Shippūden reaction", !(await B.page.textContent("#ep-5 .ep-meta")).includes("🔥"));
+      await openMenu(B.page);
+      await B.page.click("#menu-calendar");
+      check("shippuden: the calendar shows Ana's Shippūden episodes today", (await waitFor(async () => (await B.page.textContent("#cal-day-list")).includes("Ana · Shippūden"), 10000)) === true, await B.page.textContent("#cal-day-list"));
+      await closeSheets(B.page);
+    }
+
     // Leaving stops syncing (two taps)
     await B.page.click("#sync-chip");
     check("chip: tapping it opens Watch Together", await isOpen(B.page, "sync-sheet"));

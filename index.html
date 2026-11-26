@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Naruto Filler Guide</title>
-  <meta name="description" content="Which episodes of the original Naruto anime (1–220) are filler and which are canon, with a watch tracker and a skip-filler guide. Works offline.">
+  <meta name="description" content="Which episodes of Naruto (1–220) and Naruto Shippūden (1–500) are filler and which are canon, with a watch tracker and a skip-filler guide. Works offline.">
 
   <!-- Light and dark mode follow the device setting -->
   <meta name="color-scheme" content="light dark">
@@ -40,7 +40,12 @@
         sessionStorage.setItem("naruto-filler:splashed", "1");
       } catch (e) { /* storage unavailable: just play it */ }
       if (skip) document.documentElement.classList.add("no-splash");
-      // Theme, before the first paint (no flash of the default colours)
+      // Which show (Naruto or Shippūden) and theme, before the first paint (no flash of the wrong colours)
+      try {
+        if (localStorage.getItem("naruto-filler:show:v1") === "shippuden") document.documentElement.setAttribute("data-show", "shippuden");
+        var arrive = sessionStorage.getItem("naruto-filler:switched"); // just switched shows: slide the new one in
+        if (arrive) { sessionStorage.removeItem("naruto-filler:switched"); document.documentElement.classList.add("show-arrive", "from-" + arrive); }
+      } catch (e) { /* storage unavailable: Naruto */ }
       try {
         var theme = JSON.parse(localStorage.getItem("naruto-filler:prefs:v1") || "{}").theme;
         if (/^(akatsuki|sharingan|sand|hyuga)$/.test(theme)) document.documentElement.setAttribute("data-theme", theme);
@@ -88,6 +93,11 @@
       <span>You've been invited to a shared watch list</span>
       <span class="banner-action">View</span>
     </button>
+
+    <div id="show-switch" class="segmented show-switch" role="radiogroup" aria-label="Show">
+      <button type="button" role="radio" data-series="naruto" aria-checked="true">Naruto</button>
+      <button type="button" role="radio" data-series="shippuden" aria-checked="false">Shippūden</button>
+    </div>
 
     <section class="progress" aria-labelledby="tracker-title">
       <div class="progress-head">
@@ -143,6 +153,7 @@
           <span id="deck-hint" class="deck-hint"></span>
           <span id="deck-song" class="deck-song" hidden></span>
         </button>
+        <span class="deck-mark" aria-hidden="true">疾風伝</span>
         <span class="deck-stamp stamp-watched" aria-hidden="true">Watched</span>
         <span class="deck-stamp stamp-skipped" aria-hidden="true">Skipped</span>
         <div class="deck-actions">
@@ -209,7 +220,7 @@
         </button>
         <button type="button" id="menu-wrapped" class="row row-button">
           <span class="row-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
-          <span class="row-label">Your Naruto Wrapped</span>
+          <span id="menu-wrapped-label" class="row-label">Your Naruto Wrapped</span>
           <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
         <button type="button" id="menu-calendar" class="row row-button">
@@ -305,7 +316,7 @@
       </div>
 
       <p class="footnote about"><strong>Canon</strong> episodes tell the manga's story. <strong>Filler</strong> episodes are anime-only and safe to skip.</p>
-      <p class="footnote about">Episode data from <a href="https://www.animefillerlist.com/shows/naruto" rel="noopener" target="_blank">Anime Filler List</a>, checked against the <a href="https://naruto.fandom.com/wiki/List_of_Animated_Media" rel="noopener" target="_blank">Naruto Fandom wiki</a>. Unofficial fan site.</p>
+      <p class="footnote about">Episode data from Anime Filler List (<a href="https://www.animefillerlist.com/shows/naruto" rel="noopener" target="_blank">Naruto</a>, <a href="https://www.animefillerlist.com/shows/naruto-shippuden" rel="noopener" target="_blank">Shippūden</a>), checked against the <a href="https://naruto.fandom.com/wiki/List_of_Animated_Media" rel="noopener" target="_blank">Naruto Fandom wiki</a>. Unofficial fan site.</p>
       <p id="file-note" class="footnote about" hidden>Opened from a file, so it can't be installed or work offline. Host it (for example on GitHub Pages) to turn that on. Your watched list still saves.</p>
     </div>
   </dialog>
@@ -695,6 +706,7 @@
   </dialog>
 
   <script src="./data/episodes.js"></script>
+  <script src="./data/shippuden.js"></script>
   <script src="./firebase-config.js"></script>
   <script src="./app.js"></script>
 </body>

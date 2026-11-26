@@ -65,6 +65,8 @@ const collapse = (nums) => {
   const ctx = {};
   vm.runInNewContext(fs.readFileSync(path.join(ROOT, "data/episodes.js"), "utf8") + "\nthis.E = EPISODES;", ctx);
   const E = ctx.E;
+  vm.runInNewContext(fs.readFileSync(path.join(ROOT, "data/shippuden.js"), "utf8") + "\nthis.S = SHIPPUDEN_EPISODES; this.SS = SHIPPUDEN_SONGS;", ctx);
+  const S = ctx.S, SS = ctx.SS;
   for (const t of Object.keys(AFL)) {
     const mine = E.filter((e) => e.type === t).map((e) => e.number).join(",");
     check(`data: "${t}" episodes match AFL summary list`, mine === expand(AFL[t]).join(","));
@@ -134,6 +136,7 @@ const collapse = (nums) => {
     const isOpen = (id) => page.evaluate((i) => document.getElementById(i).open, id);
     const openMenu = async () => { if (!(await isOpen("menu-sheet"))) await page.click("#menu-open"); };
     const closeSheets = () => page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+    const closeSheetsOn = (pg) => pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
     const menuSwitch = async (id) => { await openMenu(); await page.click("#" + id); await closeSheets(); };
     const openGuide = async () => { await openMenu(); await page.click("#menu-guide"); };
     const expandAllArcs = () => page.evaluate(() => document.querySelectorAll('.arc-head[aria-expanded="false"]').forEach((b) => b.click()));
@@ -148,7 +151,7 @@ const collapse = (nums) => {
     };
 
     check("http: 220 episodes rendered", (await page.locator(".episode").count()) === 220);
-    check("http: main screen is progress, up-next card, Plan Tonight, search/switcher and list", (await page.locator("main > :not([hidden]):not(.empty-state)").count()) === 5);
+    check("http: main screen is the show switcher, progress, up-next card, Plan Tonight, search/switcher and list", (await page.locator("main > :not([hidden]):not(.empty-state)").count()) === 6);
     check("http: canon vs filler explained in the menu", (await page.textContent(".about")).includes("Filler"));
     check("categories: All / Canon / Filler switcher", (await page.$$eval("#filters [data-show]", (b) => b.map((x) => x.dataset.show).join(","))) === "all,canon,filler");
     check("categories: a 'mixed' episode (7) counts as canon (no Filler tag)", (await page.locator("#ep-7 .badge").count()) === 0);
@@ -687,6 +690,82 @@ const collapse = (nums) => {
       check("celebrate: says what's next", (await p.textContent("#celebrate-text")).includes("Next up: Chūnin Exams"), await p.textContent("#celebrate-text"));
       await p.click("#celebrate-ok");
       check("celebrate: Nice! closes it", !(await p.evaluate(() => document.getElementById("celebrate-sheet").open)));
+      await ctx.close();
+    }
+
+    // Naruto Shippūden: a switcher between the two shows, each with its own progress
+    {
+      const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", acceptDownloads: true });
+      await ctx.addInitScript(presetProfile);
+      const p = await ctx.newPage();
+      const errs = [];
+      p.on("pageerror", (e) => errs.push(e.message));
+      await p.goto(BASE);
+      check("shippuden: the switcher shows both shows, Naruto first and selected", (await p.textContent("#show-switch")).replace(/\s+/g, " ").trim() === "Naruto Shippūden" &&
+        (await p.getAttribute('#show-switch [data-series="naruto"]', "aria-checked")) === "true" && (await p.getAttribute("html", "data-show")) === "naruto");
+      const accentOf = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--accent").trim());
+      const narutoAccent = await accentOf();
+      await p.click("#ep-1 input"); // one Naruto episode, to check it stays put
+      check("shippuden: the 疾風伝 mark is hidden on Naruto's card", await p.isHidden(".deck-mark"));
+      await Promise.all([p.waitForNavigation(), p.click('#show-switch [data-series="shippuden"]')]);
+      await p.waitForSelector("#ep-500", { state: "attached" });
+      check("shippuden: switching loads Shippūden's 500 episodes", (await p.locator(".episode").count()) === 500 && (await p.getAttribute("html", "data-show")) === "shippuden" &&
+        (await p.getAttribute('#show-switch [data-series="shippuden"]', "aria-checked")) === "true");
+      check("shippuden: it slides in from the right", await p.evaluate(() => document.documentElement.classList.contains("show-arrive") && document.documentElement.classList.contains("from-right")));
+      check("shippuden: its own progress (nothing watched yet)", (await p.textContent("#progress-all-text")) === "0 of 500 total" &&
+        (await p.textContent("#progress-canon-text")) === "0 of " + S.filter((e) => e.type !== "filler").length);
+      check("shippuden: the up-next card is episode 1 with its description", (await p.textContent("#deck-title")) === S[0].title && (await p.textContent("#deck-desc")) === S[0].desc);
+      check("shippuden: the accent changes to Shippūden's red-orange", (await accentOf()) === "#ec5a1c" && narutoAccent === "#f68b22");
+      check("shippuden: the card shows 疾風伝", await p.isVisible(".deck-mark") && (await p.textContent(".deck-mark")) === "疾風伝");
+      check("shippuden: the guide counts Shippūden", (await p.textContent("#guide-watch-count")) === String(S.filter((e) => e.type !== "filler").length) && (await p.textContent("#guide-skip-count")) === String(S.filter((e) => e.type === "filler").length));
+      check("shippuden: an arc that comes back after filler is two sections", (await p.locator(".arc-name", { hasText: /^Itachi Pursuit Mission$/ }).count()) === 2);
+      await p.click("#deck-watch");
+      await waitFor(async () => (await p.textContent("#progress-all-text")) === "1 of 500 total", 3000);
+      check("shippuden: marking an episode saves to Shippūden's own list", await p.evaluate(() => localStorage.getItem("naruto-filler:shippuden:watched:v1") === "[1]" && localStorage.getItem("naruto-filler:watched:v1") === "[1]"));
+      check("shippuden: the streak counts both shows", (await p.textContent("#streak-count")) === "1" && await p.isVisible("#streak-chip"));
+      check("shippuden: its own rank ladder", (await p.textContent("#rank-name")) === "Genin");
+      await p.click("#menu-open"); await p.click("#menu-rank");
+      check("shippuden: the ladder ends at Hero of the Leaf for every canon episode", (await p.textContent("#rank-ladder")).includes("Hero of the Leaf") && (await p.textContent("#rank-ladder")).includes("297 canon"));
+      check("shippuden: its own badges (Homecoming for the first episode)", await p.evaluate(() => {
+        const b = JSON.parse(localStorage.getItem("naruto-filler:profile:v1")).badges;
+        return typeof b["s-first"] === "number" && typeof b.first === "number"; // Naruto's First Mission came from Naruto's episode 1
+      }) && (await p.textContent("#award-grid")).includes("Homecoming") && !(await p.textContent("#award-grid")).includes("First Mission"));
+      await closeSheetsOn(p);
+      await p.click("#menu-open"); await p.click("#menu-songs");
+      check("shippuden: 20 openings and 40 endings", (await p.locator("#op-list .song-row").count()) === SS.op.length && (await p.locator("#ed-list .song-row").count()) === SS.ed.length && SS.op.length === 20 && SS.ed.length === 40);
+      await closeSheetsOn(p);
+      check("shippuden: Wrapped is per show", (await p.textContent("#menu-wrapped-label")) === "Your Shippūden Wrapped");
+      check("shippuden: Mark Several goes up to 500", (await p.getAttribute("#bulk-to", "max")) === "500");
+      // a backup holds both shows
+      await p.click("#menu-open");
+      const [dl] = await Promise.all([p.waitForEvent("download"), p.click("#menu-export")]);
+      const both = path.join(tmp, "both.json");
+      await dl.saveAs(both);
+      const bk = JSON.parse(fs.readFileSync(both, "utf8"));
+      check("shippuden: a backup has both shows", bk.backup === 2 && JSON.stringify(bk.watched) === "[1]" && bk.shows && JSON.stringify(bk.shows.shippuden.watched) === "[1]");
+      await closeSheetsOn(p);
+      // the arrow keys move between shows too
+      await p.focus('#show-switch [data-series="shippuden"]');
+      await Promise.all([p.waitForNavigation(), p.keyboard.press("ArrowLeft")]);
+      await p.waitForSelector("#ep-220", { state: "attached" });
+      check("shippuden: back to Naruto (with the arrow keys), sliding in from the left", (await p.locator(".episode").count()) === 220 &&
+        await p.evaluate(() => document.documentElement.classList.contains("from-left")) && (await p.getAttribute("html", "data-show")) === "naruto");
+      check("shippuden: Naruto's progress is untouched", (await p.textContent("#progress-all-text")) === "1 of 220 total");
+      check("shippuden: the calendar lists today's Shippūden episode too", await (async () => {
+        await p.click("#streak-chip");
+        const t = await p.textContent("#cal-day-list");
+        await closeSheetsOn(p);
+        return t.includes("You · Shippūden") && t.includes("Ep 1");
+      })());
+      // restoring the backup brings back Shippūden as well
+      await p.evaluate(() => { localStorage.setItem("naruto-filler:shippuden:watched:v1", "[]"); localStorage.setItem("naruto-filler:shippuden:changed:v1", "{}"); });
+      await p.click("#menu-open");
+      await p.setInputFiles("#restore-file", both);
+      await waitFor(async () => p.evaluate(() => document.getElementById("restore-sheet").open), 3000);
+      check("shippuden: restoring says what's in it for both shows", (await p.textContent("#restore-text")).includes("Shippūden: 1 watched"), await p.textContent("#restore-text"));
+      await p.click("#restore-yes");
+      check("shippuden: restoring brings back Shippūden too", await p.evaluate(() => localStorage.getItem("naruto-filler:shippuden:watched:v1") === "[1]"));
+      check("shippuden: no JavaScript errors", errs.length === 0, errs.join(" | "));
       await ctx.close();
     }
 

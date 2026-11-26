@@ -1,8 +1,32 @@
 /* Naruto Filler Guide — vanilla JS, no dependencies.
- * Expects a global `EPISODES` array from data/episodes.js.
+ * Expects EPISODES/SONGS (data/episodes.js) and SHIPPUDEN_EPISODES/SHIPPUDEN_SONGS (data/shippuden.js).
+ * One show is shown at a time: switching shows saves the choice and reloads the page.
  */
-(function () {
+(function (NARUTO_EPISODES, NARUTO_SONGS, SHIP_EPISODES, SHIP_SONGS) {
   "use strict";
+
+  // ---------- Which show ----------
+  // Each show keeps its own progress, ratings, notes and favorites (its own storage keys and
+  // its own fields on a shared list). Your name, settings, badges and shared list are shared.
+  var SHOW_KEY = "naruto-filler:show:v1";
+  var SHOWS = {
+    naruto: { id: "naruto", name: "Naruto", short: "Naruto", episodes: NARUTO_EPISODES, songs: NARUTO_SONGS,
+      store: "naruto-filler:", progressKey: "p", detailsKey: "", lastKey: "last", badgePrefix: "" },
+    shippuden: { id: "shippuden", name: "Naruto Shippūden", short: "Shippūden", episodes: SHIP_EPISODES, songs: SHIP_SONGS,
+      store: "naruto-filler:shippuden:", progressKey: "sp", detailsKey: "sh", lastKey: "lastShippuden", badgePrefix: "s-" }
+  };
+  if (!SHIP_EPISODES) delete SHOWS.shippuden; // data file missing: Naruto only
+  var SHOW = (function () {
+    var s = null;
+    try { s = window.localStorage.getItem(SHOW_KEY); } catch (e) { /* private mode */ }
+    return SHOWS[s] ? s : "naruto";
+  })();
+  var CUR = SHOWS[SHOW];
+  var OTHER = SHOWS[SHOW === "naruto" ? "shippuden" : "naruto"] || null;
+  var EPISODES = CUR.episodes, SONGS = CUR.songs;
+  var LAST = CUR.lastKey; // profile[LAST]: your latest episode of this show
+  var SHIPPUDEN = SHOW === "shippuden";
+  document.documentElement.setAttribute("data-show", SHOW);
 
   // ---------- Constants ----------
   var TOTAL = EPISODES.length;
@@ -20,17 +44,23 @@
   TYPES.forEach(function (t) { TYPE_BY_ID[t.id] = t; });
   function kindOf(ep) { return ep.type === "filler" ? "filler" : "canon"; }
 
-  var STORAGE = {
-    watched: "naruto-filler:watched:v1",
+  /** Storage keys for one show's own data (Naruto keeps the original key names). */
+  function showStorage(show) {
+    var p = show.store;
+    return {
+      watched: p + "watched:v1",
+      changed: p + "changed:v1",     // { episodeNumber: last-change time in ms }
+      skipped: p + "skipped:v1",     // episodes skipped from the up-next deck
+      ratings: p + "ratings:v1",     // { episodeNumber: 1–5 stars } (yours)
+      favorites: p + "favorites:v1", // [episodeNumber] (yours)
+      notes: p + "notes:v1"          // { episodeNumber: { e: reaction emoji, x: note text } } (yours)
+    };
+  }
+  var STORAGE = Object.assign(showStorage(CUR), {
     prefs: "naruto-filler:prefs:v1",
-    changed: "naruto-filler:changed:v1", // { episodeNumber: last-change time in ms }
-    skipped: "naruto-filler:skipped:v1", // episodes skipped from the up-next deck
-    ratings: "naruto-filler:ratings:v1", // { episodeNumber: 1–5 stars } (yours)
-    favorites: "naruto-filler:favorites:v1", // [episodeNumber] (yours)
-    profile: "naruto-filler:profile:v1", // { id, name, asked, last: { n, at } }
-    notes: "naruto-filler:notes:v1",     // { episodeNumber: { e: reaction emoji, x: note text } } (yours)
-    room: "naruto-filler:room:v1"        // shared list code, if any
-  };
+    profile: "naruto-filler:profile:v1", // { id, name, asked, badges, last: { n, at }, lastShippuden: { n, at } }
+    room: "naruto-filler:room:v1"        // shared list code, if any (one list for both shows)
+  });
 
   // ---------- Storage (fails soft, e.g. in private mode) ----------
   function load(key, fallback) {
@@ -158,7 +188,7 @@
 
   /** Remembers the last episode you yourself marked watched (shown to your partner). */
   function noteWatched(n) {
-    profile.last = { n: n, at: Date.now() };
+    profile[LAST] = { n: n, at: Date.now() };
     saveProfile();
   }
 
@@ -973,7 +1003,7 @@
 
     var n = watched.size + skipped.size;
     $("reset-question").textContent = n
-      ? "Clear all " + n + " watched or skipped episode" + (n === 1 ? "" : "s") +
+      ? "Clear all " + n + " watched or skipped " + CUR.short + " episode" + (n === 1 ? "" : "s") +
         (sync.roomId && prefs.together ? " for everyone on the shared list" : "") + "? This can't be undone."
       : "Nothing to reset yet.";
     $("reset-yes").hidden = n === 0;
@@ -1041,7 +1071,7 @@
     var ep = deckUpcoming(1)[0];
     if (!ep || deckBusy) return;
     var n = ep.number, before = stateOf(n);
-    var lastBefore = profile.last ? { n: profile.last.n, at: profile.last.at } : null;
+    var lastBefore = profile[LAST] ? { n: profile[LAST].n, at: profile[LAST].at } : null;
     var card = $("deck-card");
     deckBusy = true;
     buzz(state === "watched" ? 12 : 6);
@@ -1074,7 +1104,7 @@
         shareIfTogether([n]);
         syncRow(n - 1);
         if (state === "watched") { // you didn't watch it after all: put "last watched" back
-          if (lastBefore) profile.last = lastBefore; else delete profile.last;
+          if (lastBefore) profile[LAST] = lastBefore; else delete profile[LAST];
           saveProfile();
         }
         if (ratePrompt.n === n) showRatePrompt(0);
@@ -1215,7 +1245,7 @@
     applyFilters();
     showResetConfirm(false, true);
     closeDialog($("menu-sheet"));
-    toast("Progress reset");
+    toast(CUR.short + " progress reset");
   }
 
   // ---------- Spoiler shield ----------
@@ -1338,7 +1368,7 @@
   }
   function renderWrapped() {
     var d = wrappedData();
-    $("wrapped-who").textContent = profile.name ? profile.name + "'s Naruto" : "Your Naruto";
+    $("wrapped-who").textContent = profile.name ? profile.name + "'s " + CUR.short : "Your " + CUR.short;
     countUp($("wrapped-count"), d.count, { ms: 1000, delay: 450 });
     $("wrapped-count").nextElementSibling.textContent = d.count === 1 ? "episode" : "episodes";
     $("wrapped-hours").nextElementSibling.textContent = d.hours === 1 ? "hour" : "hours";
@@ -1372,11 +1402,11 @@
   }
   function shareWrapped() {
     var d = wrappedData();
-    var text = (profile.name ? profile.name + "'s" : "My") + " Naruto so far: " + d.count + " episodes, about " + d.hours + " hours" +
+    var text = (profile.name ? profile.name + "'s" : "My") + " " + CUR.short + " so far: " + d.count + " episodes, about " + d.hours + " hours" +
       (d.days ? " in " + d.days + " day" + (d.days === 1 ? "" : "s") : "") +
       (d.top.length ? ". Top episode: Ep " + d.top[0] + " (★" + ratings[d.top[0]] + ")" : "") +
       (d.arc ? ". Favorite arc: " + d.arc.name : "") + ".";
-    if (navigator.share) navigator.share({ title: "My Naruto Wrapped", text: text }).catch(function () {});
+    if (navigator.share) navigator.share({ title: "My " + CUR.short + " Wrapped", text: text }).catch(function () {});
     else if (navigator.clipboard) navigator.clipboard.writeText(text).then(function () { toast("Copied to the clipboard"); });
   }
 
@@ -1401,16 +1431,37 @@
     Object.keys(days).forEach(function (k) { days[k].sort(function (a, b) { return a - b; }); });
     return days;
   }
+  /** Your log for this show (Wrapped is per show). */
   function myLog() {
     var pairs = [];
     watched.forEach(function (n) { if (changedAt[n]) pairs.push([n, changedAt[n]]); });
     return dayLog(pairs);
   }
-  function memberLog(m) {
+  /** Your log for the other show, read from its saved data (it doesn't change while this one is open). */
+  var otherLogCache = null;
+  function otherLog() {
+    if (otherLogCache) return otherLogCache;
     var pairs = [];
-    Object.keys(m.p).forEach(function (k) { if (m.p[k].state === "watched") pairs.push([Number(k), m.p[k].t]); });
+    if (OTHER) {
+      var st = showStorage(OTHER), w = load(st.watched, []) || [], c = load(st.changed, {}) || {};
+      if (Array.isArray(w)) w.forEach(function (n) { if (Number.isInteger(n) && typeof c[n] === "number") pairs.push([n, c[n]]); });
+    }
+    return (otherLogCache = dayLog(pairs));
+  }
+  /** Two day logs as one: the streak and calendar count both shows. */
+  function mergeLogs(a, b) {
+    var out = {};
+    [a, b].forEach(function (log) { Object.keys(log).forEach(function (k) { out[k] = (out[k] || []).concat(log[k]); }); });
+    return out;
+  }
+  function myLogAll() { return mergeLogs(myLog(), otherLog()); }
+  function progressLog(p) {
+    var pairs = [];
+    Object.keys(p || {}).forEach(function (k) { if (p[k].state === "watched") pairs.push([Number(k), p[k].t]); });
     return dayLog(pairs);
   }
+  /** Someone's log for both shows (their streak), or just this show's with only=true. */
+  function memberLog(m, only) { return only ? progressLog(m.p) : mergeLogs(progressLog(m.p), progressLog(m.op)); }
   /** current: days in a row up to today (or yesterday, so it lasts until a whole day is missed). */
   function streaks(days) {
     var keys = Object.keys(days).sort(), longest = 0, run = 0, prev = "", best = "";
@@ -1437,7 +1488,7 @@
   /** The 🔥 chip next to your progress and the count in the menu. */
   var lastStreak = null;
   function updateStreak() {
-    var st = streaks(myLog()), chip = $("streak-chip");
+    var st = streaks(myLogAll()), chip = $("streak-chip");
     chip.hidden = !st.current;
     $("streak-count").textContent = st.current;
     chip.classList.toggle("at-risk", !!st.current && !st.today);
@@ -1453,7 +1504,7 @@
 
   function calLevel(count) { return count >= 5 ? 4 : count >= 3 ? 3 : count; }
   function renderCalendar() {
-    var log = myLog(), st = streaks(log);
+    var log = myLogAll(), st = streaks(log);
     countUp($("cal-current"), st.current, { ms: 700, delay: 150 });
     countUp($("cal-longest"), st.longest, { ms: 700, delay: 220 });
     countUp($("cal-days"), st.count, { ms: 700, delay: 290 });
@@ -1503,7 +1554,7 @@
       }
     }
     grid.appendChild(cells);
-    renderCalDay(log);
+    renderCalDay();
 
     // Everyone's streaks, while sharing
     var people = sync.roomId ? partners() : [];
@@ -1520,21 +1571,25 @@
         row.appendChild(l); row.appendChild(v); list.appendChild(row);
       });
   }
-  function renderCalDay(log) {
-    var k = cal.selected, eps = log[k] || [];
+  function renderCalDay() {
+    var k = cal.selected, eps = myLog()[k] || [], otherEps = otherLog()[k] || [];
     $("cal-day-title").textContent = dayName(k);
     var box = $("cal-day-list");
     box.textContent = "";
-    eps.forEach(function (n) { box.appendChild(topItem(n, ratings[n] ? "★ " + ratings[n] : "")); });
-    if (sync.roomId) partners().forEach(function (m) {
-      var theirs = memberLog(m)[k];
-      if (!theirs) return;
+    function line(label, value) {
       var row = document.createElement("div");
       row.className = "row";
-      var l = document.createElement("span"); l.className = "row-label"; l.textContent = m.name;
-      var v = document.createElement("span"); v.className = "row-value";
-      v.textContent = "Ep " + toRanges(theirs).map(rangeLabel).join(", ");
+      var l = document.createElement("span"); l.className = "row-label"; l.textContent = label;
+      var v = document.createElement("span"); v.className = "row-value"; v.textContent = value;
       row.appendChild(l); row.appendChild(v); box.appendChild(row);
+    }
+    function eps2(list) { return "Ep " + toRanges(list.slice().sort(function (a, b) { return a - b; })).map(rangeLabel).join(", "); }
+    eps.forEach(function (n) { box.appendChild(topItem(n, ratings[n] ? "★ " + ratings[n] : "")); });
+    if (otherEps.length) line("You · " + OTHER.short, eps2(otherEps));
+    if (sync.roomId) partners().forEach(function (m) {
+      var theirs = progressLog(m.p)[k], theirsOther = progressLog(m.op)[k];
+      if (theirs) line(m.name, eps2(theirs));
+      if (theirsOther) line(m.name + " · " + OTHER.short, eps2(theirsOther));
     });
     box.hidden = !box.children.length;
     $("cal-day-empty").hidden = !!box.children.length;
@@ -1551,7 +1606,7 @@
       });
       cell.classList.add("selected");
       cell.setAttribute("aria-pressed", "true");
-      renderCalDay(myLog());
+      renderCalDay();
     });
     function openCalendar() {
       cal.selected = "";
@@ -1565,7 +1620,16 @@
 
   // ---------- Ninja rank & badges ----------
   // Ranks go by canon episodes watched (the headline number).
-  var RANKS = [
+  // Shippūden has its own ladder (its last rung is every one of its canon episodes).
+  var RANKS = SHOW === "shippuden" ? [
+    { name: "Genin", at: 0 },
+    { name: "Toad Apprentice", at: 25 },
+    { name: "Jōnin", at: 70 },
+    { name: "Sannin", at: 120 },
+    { name: "Sage", at: 180 },
+    { name: "Kage", at: 240 },
+    { name: "Hero of the Leaf", at: 297 }
+  ] : [
     { name: "Academy Student", at: 0 },
     { name: "Genin", at: 10 },
     { name: "Chūnin", at: 40 },
@@ -1598,13 +1662,20 @@
     el.dataset.rank = rank;
   }
 
-  var MAIN_ARCS = [["Land of Waves", "🌉"], ["Chūnin Exams", "📜"], ["Konoha Crush", "🏯"], ["Search for Tsunade", "🐸"], ["Sasuke Recovery Mission", "🌀"]];
+  // Each show has its own badges (Shippūden's ids start with "s-"); the streak and binge badges
+  // count both shows, so they're shared.
+  var MAIN_ARCS = SHOW === "shippuden"
+    ? [["Kazekage Rescue Mission", "🏜️"], ["Pain's Assault", "🌧️"], ["Five Kage Summit", "🗻"], ["Fourth Shinobi World War: Climax", "⚔️"], ["Kaguya Ōtsutsuki Strikes", "🌕"]]
+    : [["Land of Waves", "🌉"], ["Chūnin Exams", "📜"], ["Konoha Crush", "🏯"], ["Search for Tsunade", "🐸"], ["Sasuke Recovery Mission", "🌀"]];
   function arcNamed(name) { return arcs.filter(function (a) { return a.name === name; })[0]; }
-  var BADGES = [{ id: "first", icon: "🍃", name: "First Mission", desc: "Watch your first episode", test: function (s) { return s.watched >= 1; } }]
+  function arcsNamed(name) { return arcs.filter(function (a) { return a.name === name; }); } // an arc can come back after a filler arc
+  var P = CUR.badgePrefix;
+  var BADGES = [{ id: P + "first", icon: SHIPPUDEN ? "🎒" : "🍃", name: SHIPPUDEN ? "Homecoming" : "First Mission",
+    desc: SHIPPUDEN ? "Watch your first Shippūden episode" : "Watch your first episode", test: function (s) { return s.watched >= 1; } }]
     .concat(MAIN_ARCS.map(function (x, i) {
-      return { id: "arc" + (i + 1), icon: x[1], name: x[0], arc: x[0], desc: "Finish the arc", test: function () {
-        var a = arcNamed(x[0]);
-        return !!a && arcDone(a) && a.numbers.some(function (n) { return watched.has(n); });
+      return { id: P + "arc" + (i + 1), icon: x[1], name: x[0], arc: x[0], desc: "Finish the arc", test: function () {
+        var parts = arcsNamed(x[0]);
+        return !!parts.length && parts.every(arcDone) && parts.some(function (a) { return a.numbers.some(function (n) { return watched.has(n); }); });
       } };
     }))
     .concat([
@@ -1612,16 +1683,16 @@
       { id: "streak7", icon: "☄️", name: "Will of Fire", desc: "Watch 7 days in a row", test: function (s) { return s.longest >= 7; } },
       { id: "streak30", icon: "🌋", name: "Unstoppable", desc: "Watch 30 days in a row", test: function (s) { return s.longest >= 30; } },
       { id: "binge", icon: "🍜", name: "Ramen Binge", desc: "Watch 5 episodes in one day", test: function (s) { return s.bestDay >= 5; } },
-      { id: "critic", icon: "⭐", name: "Critic", desc: "Rate 25 episodes", test: function (s) { return s.rated >= 25; } },
-      { id: "notes", icon: "💬", name: "Storyteller", desc: "React to or note 10 episodes", test: function (s) { return s.notes >= 10; } },
-      { id: "dodger", icon: "💨", name: "Filler Dodger", desc: "Skip 10 filler episodes", test: function (s) { return s.fillerSkipped >= 10; } },
-      { id: "fillerfan", icon: "🍡", name: "Filler Fan", desc: "Watch 25 filler episodes", test: function (s) { return s.fillerWatched >= 25; } },
-      { id: "team", icon: "🤝", name: "Team 7", desc: "Share 10 watched episodes with someone on your list", test: function (s) { return s.shared >= 10; } },
-      { id: "hokage", icon: "👑", name: "Hokage", desc: "Watch every canon episode", test: function (s) { return s.canon >= canonEpisodes.length; } },
-      { id: "believe", icon: "🍥", name: "Believe It!", desc: "Get through all 220 episodes (watched or skipped)", test: function (s) { return s.through >= TOTAL; } }
+      { id: P + "critic", icon: "⭐", name: "Critic", desc: "Rate 25 episodes", test: function (s) { return s.rated >= 25; } },
+      { id: P + "notes", icon: "💬", name: "Storyteller", desc: "React to or note 10 episodes", test: function (s) { return s.notes >= 10; } },
+      { id: P + "dodger", icon: "💨", name: "Filler Dodger", desc: "Skip 10 filler episodes", test: function (s) { return s.fillerSkipped >= 10; } },
+      { id: P + "fillerfan", icon: "🍡", name: "Filler Fan", desc: "Watch 25 filler episodes", test: function (s) { return s.fillerWatched >= 25; } },
+      { id: P + "team", icon: "🤝", name: SHIPPUDEN ? "Team Kakashi" : "Team 7", desc: "Share 10 watched episodes with someone on your list", test: function (s) { return s.shared >= 10; } },
+      { id: P + "hokage", icon: "👑", name: SHIPPUDEN ? "Hero of the Leaf" : "Hokage", desc: "Watch every canon episode", test: function (s) { return s.canon >= canonEpisodes.length; } },
+      { id: P + "believe", icon: "🍥", name: "Believe It!", desc: "Get through all " + TOTAL + " episodes (watched or skipped)", test: function (s) { return s.through >= TOTAL; } }
     ]);
   function badgeStats() {
-    var log = myLog(), st = streaks(log), bestDay = 0;
+    var log = myLogAll(), st = streaks(log), bestDay = 0; // streaks and binges count both shows
     Object.keys(log).forEach(function (k) { bestDay = Math.max(bestDay, log[k].length); });
     var fillerSkipped = 0, fillerWatched = 0, shared = 0;
     skipped.forEach(function (n) { if (kindOf(EPISODES[n - 1]) === "filler") fillerSkipped++; });
@@ -1713,7 +1784,7 @@
         v.textContent = RANKS[rankFor(p.c)].name + (typeof p.b === "number" ? " · " + plural(p.b, "badge") : "");
         row.appendChild(l); row.appendChild(v); list.appendChild(row);
       });
-    $("badge-count").textContent = badgeCount() + " of " + BADGES.length;
+    $("badge-count").textContent = BADGES.filter(function (b) { return profile.badges[b.id]; }).length + " of " + BADGES.length;
     var grid = $("award-grid");
     grid.textContent = "";
     BADGES.forEach(function (b) {
@@ -1856,7 +1927,7 @@
         main.addEventListener("click", function () { closeDialog($("songs-sheet")); jumpTo(EPISODES[s[0] - 1]); });
         var play = document.createElement("a");
         play.className = "song-play";
-        play.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent("Naruto " + (kind === "op" ? "opening " : "ending ") + (i + 1) + " " + s[2] + " " + s[4]);
+        play.href = "https://www.youtube.com/results?search_query=" + encodeURIComponent((SHIPPUDEN ? "Naruto Shippuden " : "Naruto ") + (kind === "op" ? "opening " : "ending ") + (i + 1) + " " + s[2] + " " + s[4]);
         play.target = "_blank";
         play.rel = "noopener noreferrer";
         play.setAttribute("aria-label", "Find " + s[2] + " on YouTube");
@@ -1915,7 +1986,7 @@
   function finishPlan() {
     var eps = planEpisodes().map(function (e) { return e.number; });
     if (!eps.length) return;
-    var before = {}, lastBefore = profile.last ? { n: profile.last.n, at: profile.last.at } : null;
+    var before = {}, lastBefore = profile[LAST] ? { n: profile[LAST].n, at: profile[LAST].at } : null;
     eps.forEach(function (n) { before[n] = stateOf(n); });
     withCelebration(function () {
       eps.forEach(function (n) { setState(n, "watched"); recordChanges([n]); });
@@ -1930,7 +2001,7 @@
     toast("Marked " + plural(eps.length, "episode") + " watched", "Undo", function () {
       eps.forEach(function (n) { setState(n, before[n]); recordChanges([n]); syncRow(n - 1); });
       shareIfTogether(eps);
-      if (lastBefore) profile.last = lastBefore; else delete profile.last;
+      if (lastBefore) profile[LAST] = lastBefore; else delete profile[LAST];
       saveProfile();
       updateProgress();
       applyFilters();
@@ -1985,7 +2056,7 @@
 
   // ---------- Themes ----------
   var THEMES = [
-    { id: "naruto", name: "Naruto", sub: "Jumpsuit orange" },
+    { id: "naruto", name: "Naruto", sub: SHIPPUDEN ? "Shippūden red-orange" : "Jumpsuit orange" },
     { id: "akatsuki", name: "Akatsuki", sub: "Black and red clouds" },
     { id: "sharingan", name: "Sharingan", sub: "Uchiha red" },
     { id: "sand", name: "Hidden Sand", sub: "Desert gold" },
@@ -2163,7 +2234,7 @@
     var d = wrappedData(), c = myCanon(), r = rankFor(c);
     ctx.fillStyle = col.on;
     ctx.font = font(800, 104);
-    textBlock(ctx, whose() + " Naruto", CARD_W / 2, 380, 940, 112, 2);
+    textBlock(ctx, whose() + " " + CUR.short, CARD_W / 2, 380, 940, 112, 2);
     ctx.font = font(500, 40);
     ctx.globalAlpha = 0.85;
     ctx.fillText("So far · " + fmtDate(new Date(), { month: "long", day: "numeric", year: "numeric" }), CARD_W / 2, 460);
@@ -2267,7 +2338,7 @@
     else drawBadgeCard(ctx, col, badge);
     var title = kind === "wrapped" ? "Share Your Wrapped" : kind === "rank" ? "Share Your Rank" : "Share Badge";
     share.file = "naruto-" + (kind === "badge" ? "badge-" + badge.id : kind) + ".png";
-    share.text = kind === "wrapped" ? whose() + " Naruto so far" : kind === "rank" ? "I'm " + (/^[AEIOU]/.test(RANKS[myRank()].name) ? "an " : "a ") + RANKS[myRank()].name + " in Naruto!" : "Badge earned: " + badge.name;
+    share.text = kind === "wrapped" ? whose() + " " + CUR.short + " so far" : kind === "rank" ? "I'm " + (/^[AEIOU]/.test(RANKS[myRank()].name) ? "an " : "a ") + RANKS[myRank()].name + " in " + CUR.name + "!" : "Badge earned: " + badge.name;
     canvas.toBlob(function (blob) {
       if (!blob) { toast("Couldn't make the image"); return; }
       if (share.url) URL.revokeObjectURL(share.url);
@@ -2311,12 +2382,18 @@
   }
 
   // ---------- Backup ----------
+  /** One show's saved data, as a backup holds it. */
+  function showBackup(show) {
+    var st = showStorage(show);
+    return { watched: load(st.watched, []) || [], skipped: load(st.skipped, []) || [], changedAt: load(st.changed, {}) || {},
+      ratings: load(st.ratings, {}) || {}, favorites: load(st.favorites, []) || [], notes: load(st.notes, {}) || {} };
+  }
+  /** Both shows: Naruto at the top level (as older backups have it), Shippūden under shows.shippuden. */
   function exportBackup() {
-    var data = {
-      app: "naruto-filler-guide", backup: 1, exported: new Date().toISOString(), name: profile.name || "",
-      watched: sorted(watched), skipped: sorted(skipped), changedAt: changedAt, ratings: ratings, favorites: sorted(favorites),
-      notes: notes, badges: profile.badges || {}
-    };
+    saveWatched(); savePersonal(); save(STORAGE.notes, notes); // everything on disk is current
+    var data = Object.assign({ app: "naruto-filler-guide", backup: 2, exported: new Date().toISOString(), name: profile.name || "",
+      badges: profile.badges || {} }, showBackup(SHOWS.naruto));
+    if (SHOWS.shippuden) data.shows = { shippuden: showBackup(SHOWS.shippuden) };
     var file = "naruto-filler-backup-" + new Date().toISOString().slice(0, 10) + ".json";
     var blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
     // Phones: the share sheet ("Save to Files") is more reliable than a download, especially
@@ -2347,29 +2424,75 @@
     reader.onload = function () {
       var d;
       try { d = JSON.parse(reader.result); } catch (e) { d = null; }
-      var nums = function (a) { return Array.isArray(a) ? a.filter(function (n) { return Number.isInteger(n) && n >= 1 && n <= TOTAL; }) : null; };
-      if (!d || d.app !== "naruto-filler-guide" || !nums(d.watched)) { toast("That file isn't a Naruto Filler Guide backup"); return; }
+      if (!d || d.app !== "naruto-filler-guide") { toast("That file isn't a Naruto Filler Guide backup"); return; }
+      var parts = {};
+      Object.keys(SHOWS).forEach(function (id) {
+        var src = id === "naruto" ? d : d.shows && d.shows[id];
+        var part = parseShowBackup(src, SHOWS[id].episodes.length);
+        if (part) parts[id] = part;
+      });
+      if (!parts.naruto && !parts.shippuden) { toast("That file isn't a Naruto Filler Guide backup"); return; }
       pendingRestore = {
-        watched: nums(d.watched), skipped: nums(d.skipped) || [], favorites: nums(d.favorites) || [],
-        ratings: d.ratings && typeof d.ratings === "object" ? d.ratings : {},
+        cur: parts[SHOW] || null, other: OTHER && parts[OTHER.id] || null, // a backup from before Shippūden leaves it alone
         name: typeof d.name === "string" ? d.name.slice(0, 30) : "", exported: d.exported,
-        notes: d.notes && typeof d.notes === "object" ? cleanNotes(d.notes) : null, // older backups have none
-        changedAt: d.changedAt && typeof d.changedAt === "object" ? d.changedAt : {},
         badges: d.badges && typeof d.badges === "object" ? d.badges : {}
       };
-      var when = Date.parse(d.exported);
+      function summary(p) {
+        return p.watched.length + " watched, " + p.skipped.length + " skipped, " +
+          Object.keys(p.ratings).length + " ratings, " + p.favorites.length + " favorites" +
+          (p.notes ? ", " + Object.keys(p.notes).length + " notes" : "");
+      }
+      var when = Date.parse(d.exported), r = pendingRestore, bits = [];
+      if (r.cur) bits.push(summary(r.cur));
+      if (r.other && (r.other.watched.length || r.other.skipped.length || !r.cur)) bits.push((r.cur ? "and " : "") + OTHER.short + ": " + summary(r.other));
       $("restore-text").textContent = "From " + (when ? formatDate(new Date(when)) : "an unknown date") + ": " +
-        pendingRestore.watched.length + " watched, " + pendingRestore.skipped.length + " skipped, " +
-        Object.keys(pendingRestore.ratings).length + " ratings, " + pendingRestore.favorites.length + " favorites" +
-        (pendingRestore.notes ? ", " + Object.keys(pendingRestore.notes).length + " notes" : "") + ". " +
+        (r.cur && bits.length > 1 ? CUR.short + ": " : "") + bits.join(", ") + ". " +
         "This replaces what's on this device" + (sync.roomId ? " (and your progress on the shared list)" : "") + ".";
       openDialog($("restore-sheet"), $("restore-yes"));
     };
     reader.readAsText(file);
   }
+  /** One show's part of a backup, checked; null if it has none. */
+  function parseShowBackup(src, total) {
+    if (!src || typeof src !== "object") return null;
+    var nums = function (a) { return Array.isArray(a) ? a.filter(function (n) { return Number.isInteger(n) && n >= 1 && n <= total; }) : null; };
+    if (!nums(src.watched)) return null;
+    var ratingsIn = src.ratings && typeof src.ratings === "object" ? src.ratings : {}, cleanRatings = {};
+    Object.keys(ratingsIn).forEach(function (k) {
+      var n = Number(k), v = ratingsIn[k];
+      if (n >= 1 && n <= total && Number.isInteger(v) && v >= 1 && v <= 5) cleanRatings[n] = v;
+    });
+    return {
+      watched: nums(src.watched), skipped: nums(src.skipped) || [], favorites: nums(src.favorites) || [], ratings: cleanRatings,
+      notes: src.notes && typeof src.notes === "object" ? cleanNotes(src.notes) : null, // older backups have none
+      changedAt: src.changedAt && typeof src.changedAt === "object" ? src.changedAt : {}
+    };
+  }
+  /** Writes a backup's part straight into the other show's saved data (it isn't loaded right now). */
+  function restoreOtherShow(p) {
+    var st = showStorage(OTHER), now = Date.now();
+    var oldW = load(st.watched, []) || [], oldS = load(st.skipped, []) || [], times = load(st.changed, {}) || {};
+    for (var n = 1; n <= OTHER.episodes.length; n++) {
+      var was = oldW.indexOf(n) !== -1 ? "w" : oldS.indexOf(n) !== -1 ? "s" : "";
+      var is = p.watched.indexOf(n) !== -1 ? "w" : p.skipped.indexOf(n) !== -1 ? "s" : "";
+      if (was === is) continue;
+      var t = p.changedAt[n];
+      times[n] = typeof t === "number" && t > (times[n] || 0) && t <= now ? t : now; // newer than the shared list's copy
+    }
+    save(st.watched, p.watched.slice().sort(function (a, b) { return a - b; }));
+    save(st.skipped, p.skipped.filter(function (n) { return p.watched.indexOf(n) === -1; }).sort(function (a, b) { return a - b; }));
+    save(st.changed, times);
+    save(st.ratings, p.ratings);
+    save(st.favorites, p.favorites.slice().sort(function (a, b) { return a - b; }));
+    if (p.notes) save(st.notes, p.notes);
+    otherLogCache = null;
+  }
   function applyRestore() {
-    var r = pendingRestore;
-    if (!r) return;
+    var all = pendingRestore;
+    if (!all) return;
+    if (all.other) restoreOtherShow(all.other);
+    var r = all.cur || { watched: sorted(watched), skipped: sorted(skipped), favorites: sorted(favorites), ratings: ratings, notes: null, changedAt: {} };
+    r.badges = all.badges; r.name = all.name;
     var changed = [];
     for (var n = 1; n <= TOTAL; n++) {
       var st = r.watched.indexOf(n) !== -1 ? "watched" : r.skipped.indexOf(n) !== -1 ? "skipped" : "none";
@@ -2380,17 +2503,13 @@
       var t = r.changedAt[n];
       return typeof t === "number" && t > (changedAt[n] || 0) && t <= Date.now() ? t : 0;
     });
-    ratings = {};
-    Object.keys(r.ratings).forEach(function (k) {
-      var n = Number(k), v = r.ratings[k];
-      if (n >= 1 && n <= TOTAL && Number.isInteger(v) && v >= 1 && v <= 5) ratings[n] = v;
-    });
+    ratings = Object.assign({}, r.ratings);
     favorites = new Set(r.favorites);
     if (r.notes) { notes = r.notes; save(STORAGE.notes, notes); }
     // badges stay earned: keep the earliest date of each
     Object.keys(r.badges).forEach(function (id) {
       var t = r.badges[id];
-      if (typeof t === "number" && BADGES.some(function (b) { return b.id === id; }) && !(profile.badges[id] <= t)) profile.badges[id] = t;
+      if (typeof t === "number" && t <= Date.now() && /^[a-z0-9-]{2,24}$/.test(id) && !(profile.badges[id] <= t)) profile.badges[id] = t; // both shows' badges
     });
     if (!profile.name && r.name) { profile.name = r.name; saveProfile(); renderName(); }
     savePersonal();
@@ -2825,7 +2944,8 @@
     $("guide-watch-count").textContent = watch.length;
     $("guide-skip-count").textContent = skip.length;
     var saved = skip.length * MINUTES_PER_EPISODE; // compact so it fits its box: "~34h 30m"
-    $("guide-time-saved").textContent = "~" + Math.floor(saved / 60) + "h" + (saved % 60 ? " " + (saved % 60) + "m" : "");
+    $("guide-time-saved").textContent = saved >= 50 * 60 ? "~" + Math.round(saved / 60) + "h" // Shippūden: whole hours, so it fits
+      : "~" + Math.floor(saved / 60) + "h" + (saved % 60 ? " " + (saved % 60) + "m" : "");
     $("guide-watch-time").textContent =
       "Watching " + watch.length + " of " + TOTAL + " episodes takes about " +
       formatDuration(watch.length * MINUTES_PER_EPISODE) + " instead of " +
@@ -3049,12 +3169,25 @@
     var r = {}, f = {};
     Object.keys(ratings).forEach(function (n) { r[n] = ratings[n]; });
     favorites.forEach(function (n) { f[n] = true; });
-    var out = { name: (profile.name || "").trim().slice(0, 30) || "Someone", r: r, f: f, n: JSON.parse(JSON.stringify(notes)), b: badgeCount() };
-    if (profile.last && profile.last.n) out.last = { n: profile.last.n, at: profile.last.at };
+    var mine = { r: r, f: f, n: JSON.parse(JSON.stringify(notes)) };
+    if (profile[LAST] && profile[LAST].n) mine.last = { n: profile[LAST].n, at: profile[LAST].at };
+    var out = { name: (profile.name || "").trim().slice(0, 30) || "Someone", b: badgeCount() };
+    if (CUR.detailsKey) out[CUR.detailsKey] = mine; // Shippūden's details sit in their own field
+    else Object.assign(out, mine);
     return out;
   }
   function pushMember() {
     if (sync.controller && sync.controller.pushMember) sync.controller.pushMember(profile.id, memberPayload());
+  }
+  /** Someone's progress on a shared list: { n: { state, t } }. */
+  function cleanProgress(p, total) {
+    var out = {};
+    if (p && typeof p === "object") Object.keys(p).forEach(function (k) {
+      var n = Number(k), e = p[k];
+      if (!(n >= 1 && n <= total) || !e || typeof e.w !== "boolean" || typeof e.t !== "number") return;
+      out[n] = { state: e.w ? "watched" : e.s === true ? "skipped" : "none", t: e.t };
+    });
+    return out;
   }
   function applyMembers(all) {
     var next = {};
@@ -3062,25 +3195,22 @@
       var m = all[id];
       if (id === profile.id || !m || typeof m !== "object") return;
       var clean = { name: typeof m.name === "string" && m.name.trim() ? m.name.trim().slice(0, 30) : "Someone", r: {}, f: {}, last: null };
-      if (m.r && typeof m.r === "object") Object.keys(m.r).forEach(function (k) {
-        var n = Number(k), v = m.r[k];
+      var d = CUR.detailsKey ? (m[CUR.detailsKey] && typeof m[CUR.detailsKey] === "object" ? m[CUR.detailsKey] : {}) : m; // this show's details
+      if (d.r && typeof d.r === "object") Object.keys(d.r).forEach(function (k) {
+        var n = Number(k), v = d.r[k];
         if (n >= 1 && n <= TOTAL && Number.isInteger(v) && v >= 1 && v <= 5) clean.r[n] = v;
       });
-      if (m.f && typeof m.f === "object") Object.keys(m.f).forEach(function (k) {
+      if (d.f && typeof d.f === "object") Object.keys(d.f).forEach(function (k) {
         var n = Number(k);
-        if (n >= 1 && n <= TOTAL && m.f[k] === true) clean.f[n] = true;
+        if (n >= 1 && n <= TOTAL && d.f[k] === true) clean.f[n] = true;
       });
-      if (m.last && Number.isInteger(m.last.n) && m.last.n >= 1 && m.last.n <= TOTAL && typeof m.last.at === "number") {
-        clean.last = { n: m.last.n, at: m.last.at };
+      if (d.last && Number.isInteger(d.last.n) && d.last.n >= 1 && d.last.n <= TOTAL && typeof d.last.at === "number") {
+        clean.last = { n: d.last.n, at: d.last.at };
       }
-      clean.n = cleanNotes(m.n);
+      clean.n = cleanNotes(d.n);
       clean.b = Number.isInteger(m.b) && m.b >= 0 && m.b <= 100 ? m.b : null;
-      clean.p = {};
-      if (m.p && typeof m.p === "object") Object.keys(m.p).forEach(function (k) {
-        var n = Number(k), e = m.p[k];
-        if (!(n >= 1 && n <= TOTAL) || !e || typeof e.w !== "boolean" || typeof e.t !== "number") return;
-        clean.p[n] = { state: e.w ? "watched" : e.s === true ? "skipped" : "none", t: e.t };
-      });
+      clean.p = cleanProgress(m[CUR.progressKey], TOTAL);
+      clean.op = OTHER ? cleanProgress(m[OTHER.progressKey], OTHER.episodes.length) : {}; // their other show (for streaks)
       clean.id = id;
       next[id] = clean;
     });
@@ -3256,6 +3386,7 @@
         roomId: roomId,
         memberId: profile.id,
         mode: mode,
+        progressKey: CUR.progressKey,
         api: {
           allEntries: allEntries,
           applyRemote: applyRemote,
@@ -3435,8 +3566,49 @@
   }
 
   // ---------- Wire up ----------
+  // ---------- Naruto / Shippūden ----------
+  /** Saves the choice and reloads into the other show (each show builds its own list). */
+  function switchShow(id) {
+    if (id === SHOW || !SHOWS[id]) return;
+    var dir = id === "shippuden" ? "right" : "left"; // Shippūden is the right-hand tab
+    try { window.localStorage.setItem(SHOW_KEY, id); } catch (e) { toast("Couldn't switch: storage is off"); return; }
+    try { window.sessionStorage.setItem("naruto-filler:switched", dir); } catch (e) { /* no slide-in then */ }
+    saveWatched(); // already saved; just to be sure nothing is lost
+    buzz(8);
+    Array.prototype.forEach.call($("show-switch").children, function (b) { b.setAttribute("aria-checked", String(b.dataset.series === id)); });
+    syncSegment($("show-switch")); // the thumb slides over while this show fades out
+    var root = document.documentElement;
+    root.setAttribute("data-show", id); // the accent changes right away
+    root.classList.add("show-leaving", "to-" + dir);
+    setTimeout(function () { window.location.reload(); }, reduceMotion() ? 0 : 230);
+  }
+  function initShowSwitch() {
+    var wrap = $("show-switch");
+    if (!SHOWS.shippuden) { wrap.hidden = true; return; }
+    var ids = Object.keys(SHOWS);
+    Array.prototype.forEach.call(wrap.children, function (b) {
+      var on = b.dataset.series === SHOW;
+      b.setAttribute("aria-checked", String(on));
+      b.tabIndex = on ? 0 : -1;
+      b.setAttribute("aria-label", SHOWS[b.dataset.series].name + ", " + SHOWS[b.dataset.series].episodes.length + " episodes");
+      b.addEventListener("click", function () { switchShow(b.dataset.series); });
+      b.addEventListener("keydown", function (e) {
+        if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+        e.preventDefault();
+        switchShow(ids[(ids.indexOf(SHOW) + 1) % ids.length]);
+      });
+    });
+    syncSegment(wrap);
+    $("menu-wrapped-label").textContent = "Your " + CUR.short + " Wrapped";
+    $("wrapped-title").textContent = CUR.short + " Wrapped";
+    $("bulk-from").max = $("bulk-to").max = TOTAL;
+    $("reset-button").textContent = "Reset " + CUR.short + " Progress";
+    if (SHIPPUDEN) document.title = "Shippūden · Naruto Filler Guide";
+  }
+
   function init() {
     initSplash();
+    initShowSwitch();
     buildFilters();
     buildList();
     buildMap($("guide-map"), mapCells.guide);
@@ -3471,6 +3643,11 @@
 
     // Keep tabs in sync if progress changes in another tab/window
     window.addEventListener("storage", function (e) {
+      if (OTHER && (e.key === showStorage(OTHER).watched || e.key === showStorage(OTHER).changed)) { // the other show, in another tab
+        otherLogCache = null;
+        updateStreak();
+        return;
+      }
       if (e.key === STORAGE.notes) {
         notes = cleanNotes(load(STORAGE.notes, {}));
         for (var k = 0; k < TOTAL; k++) syncRow(k);
@@ -3723,4 +3900,6 @@
   }
 
   init();
-})();
+})(EPISODES, SONGS,
+  typeof SHIPPUDEN_EPISODES !== "undefined" ? SHIPPUDEN_EPISODES : null,
+  typeof SHIPPUDEN_SONGS !== "undefined" ? SHIPPUDEN_SONGS : null);

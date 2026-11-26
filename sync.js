@@ -3,13 +3,16 @@
  *
  * Data: one document per shared list, rooms/{ROOMCODE}:
  *   { members: { "<memberId>": {
- *       name, r: { "12": 4 }, f: { "12": true }, last: { n: 12, at: <ms> },
- *       p: { "12": { w: true, s: false, t: 1731400000000 }, ... } } },
+ *       name, b, r: { "12": 4 }, f: { "12": true }, n: { "12": { e, x } }, last: { n: 12, at: <ms> },
+ *       p: { "12": { w: true, s: false, t: 1731400000000 }, ... },
+ *       sp: { ... }, sh: { r, f, n, last } } },   // the same for Naruto Shippūden
  *     eps: { ... },   // older single shared list, kept only to carry it over
  *     updatedAt: <server time> }
  * p is each person's own progress: w = watched, s = skipped, t = when it last changed (ms).
  * Each episode resolves last-change-wins, so offline devices merge cleanly.
  * r, f and last are that person's star ratings, favorites and latest episode.
+ * Naruto uses p, r, f, n and last; Shippūden uses sp for progress and sh for the rest, so the two
+ * shows never overwrite each other. The app passes which progress field to use (progressKey).
  */
 const SDK = "https://www.gstatic.com/firebasejs/12.19.0/";
 
@@ -51,6 +54,7 @@ function withTimeout(promise, ms, code) {
  * @param {string} opts.roomId   16-character room code (no dashes)
  * @param {string} opts.memberId this device's person id
  * @param {"create"|"join"|"resume"} opts.mode
+ * @param {string} [opts.progressKey] the member field holding progress for this show ("p" or "sp")
  * @param {object} opts.api      callbacks into app.js:
  *   allEntries() -> { n: {w,s,t} } for every episode with a value
  *   applyRemote(mine, legacyEps) -> entries where this device is newer (to upload).
@@ -60,7 +64,7 @@ function withTimeout(promise, ms, code) {
  *   status(state, message)   state: connecting | synced | saving | offline | error
  * @returns {Promise<{ push(entries), pushFor(id, entries), pushMember(id, data), stop() }>}
  */
-export async function connect({ config, roomId, memberId, mode, api }) {
+export async function connect({ config, roomId, memberId, mode, api, progressKey = "p" }) {
   api.status("connecting");
   const database = await getDb(config);
   const ref = fs.doc(database, "rooms", roomId);
@@ -69,7 +73,7 @@ export async function connect({ config, roomId, memberId, mode, api }) {
   if (mode === "create") {
     if (!navigator.onLine) throw Object.assign(new Error("offline"), { code: "offline" });
     await withTimeout(
-      fs.setDoc(ref, { eps: {}, members: { [memberId]: { p: api.allEntries() } }, updatedAt: fs.serverTimestamp() }),
+      fs.setDoc(ref, { eps: {}, members: { [memberId]: { [progressKey]: api.allEntries() } }, updatedAt: fs.serverTimestamp() }),
       15000, "timeout"
     );
   } else if (mode === "join") {
@@ -91,7 +95,7 @@ export async function connect({ config, roomId, memberId, mode, api }) {
     const ids = Object.keys(batch);
     if (!ids.length) return;
     const members = {};
-    ids.forEach((id) => { members[id] = { p: batch[id] }; });
+    ids.forEach((id) => { members[id] = { [progressKey]: batch[id] }; });
     // merge: only these episodes of these people change
     fs.setDoc(ref, { members, updatedAt: fs.serverTimestamp() }, { merge: true })
       .catch((err) => {
@@ -119,7 +123,7 @@ export async function connect({ config, roomId, memberId, mode, api }) {
     clearTimeout(memberTimer);
     memberTimer = setTimeout(() => {
       if (stopped) return;
-      const fields = Object.keys(data).filter((k) => k !== "p").map((k) => "members." + id + "." + k);
+      const fields = Object.keys(data).filter((k) => k !== "p" && k !== "sp").map((k) => "members." + id + "." + k);
       fs.setDoc(ref, { members: { [id]: data }, updatedAt: fs.serverTimestamp() }, { mergeFields: fields.concat("updatedAt") })
         .catch((err) => { if (api.memberError) api.memberError(err); });
     }, 400);
@@ -134,9 +138,9 @@ export async function connect({ config, roomId, memberId, mode, api }) {
       return;
     }
     const members = snap.get("members") || {};
-    const mine = members[memberId] && members[memberId].p;
+    const mine = members[memberId] && members[memberId][progressKey];
     if (api.applyMembers) api.applyMembers(members); // first, so the others are known
-    push(api.applyRemote(mine && typeof mine === "object" ? mine : null, snap.get("eps") || {}));
+    push(api.applyRemote(mine && typeof mine === "object" ? mine : null, progressKey === "p" ? snap.get("eps") || {} : {}));
     api.status(meta.hasPendingWrites || flushTimer ? "saving" : meta.fromCache ? "offline" : "synced");
   }, (err) => {
     api.status("error", describeError(err));

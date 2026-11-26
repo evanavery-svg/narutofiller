@@ -205,6 +205,33 @@ button:disabled { opacity: 0.4; cursor: default; }
 .segmented.slide button { position: relative; z-index: 1; }
 .segmented.slide button[aria-checked="true"] { background: transparent; box-shadow: none; }
 
+/* Naruto | Shippūden: the thumb wears the accent colour */
+.show-switch { margin: 2px 0 16px; padding: 3px; border-radius: 11px; }
+.show-switch button { min-height: 38px; font-size: 16px; font-weight: 600; border-radius: 9px; transition: color 0.25s; }
+.show-switch.slide::before { top: 3px; bottom: 3px; left: 3px; width: calc((100% - 6px - 2px) / 2); border-radius: 9px; background: var(--accent);
+  box-shadow: 0 3px 10px rgba(var(--accent-rgb), 0.35); transition: transform 0.32s cubic-bezier(.3, 1.35, .5, 1), background 0.3s; }
+.show-switch.slide button[aria-checked="true"] { color: var(--on-accent); }
+.show-switch button:active { transform: scale(0.97); }
+/* switching: this show slides away, then the other slides in after the reload */
+.show-leaving .container > :not(.show-switch) { transition: opacity 0.2s ease, transform 0.23s ease; opacity: 0; }
+.show-leaving.to-right .container > :not(.show-switch) { transform: translateX(-28px); }
+.show-leaving.to-left .container > :not(.show-switch) { transform: translateX(28px); }
+/* the sliding content mustn't widen the page */
+.show-arrive .container, .show-leaving .container { overflow-x: clip; }
+@keyframes show-in-right { from { opacity: 0; transform: translateX(32px); } }
+@keyframes show-in-left { from { opacity: 0; transform: translateX(-32px); } }
+.show-arrive.ready .progress, .show-arrive.ready .deck, .show-arrive.ready .list-controls { animation-name: show-in-right; animation-duration: 0.42s; }
+.show-arrive.from-left.ready .progress, .show-arrive.from-left.ready .deck, .show-arrive.from-left.ready .list-controls { animation-name: show-in-left; }
+.show-arrive.ready .top-inner { animation: none; }
+/* 疾風伝 ("Shippūden") on the up-next card */
+.deck-mark { display: none; }
+[data-show="shippuden"] .deck-mark {
+  display: block; position: absolute; right: 8px; top: 52px; height: 3.1em; z-index: 0; pointer-events: none;
+  writing-mode: vertical-rl; font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
+  font-size: 50px; font-weight: 700; line-height: 1; color: #fff; opacity: 0.09; letter-spacing: 0.04em;
+}
+.deck-card > :not(.deck-mark):not(.deck-stamp) { position: relative; z-index: 1; }
+
 /* ---------- Layout ---------- */
 .container {
   max-width: 680px; margin: 0 auto;
@@ -1071,6 +1098,14 @@ label.row { cursor: pointer; }
   --bg-light: #f3f1fa; --bg-dark: #0a0911; --pattern: none;
 }
 [data-theme-preview="naruto"] { --accent: #f68b22; --accent-hi: #ffc56b; --accent-deep: #ec7b12; --on-accent: #1c1205; --pattern: none; }
+
+/* ---------- Naruto Shippūden ----------
+ * With the default theme, Shippūden swaps Naruto's orange for a deeper red-orange (its logo's
+ * flame). Other themes keep their colours; the up-next card's 疾風伝 mark still shows the show. */
+:root[data-show="shippuden"]:not([data-theme]), [data-show="shippuden"] [data-theme-preview="naruto"] {
+  --accent: #ec5a1c; --accent-rgb: 236, 90, 28; --accent-hi: #ff9b55; --accent-deep: #c23c0a; --on-accent: #1c0a03;
+  --accent-text-light: #b13608; --accent-text-dark: #ff8d5c;
+}
 .theme-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
 .theme-option {
   display: grid; justify-items: start; gap: 2px; padding: 10px 10px 12px; text-align: left; cursor: pointer;
