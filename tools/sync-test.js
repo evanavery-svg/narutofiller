@@ -338,6 +338,9 @@ async function waitFor(fn, timeout = 8000) {
       check("shippuden: Ben sees what Ana watched in Shippūden", (await waitFor(async () => (await B.page.textContent("#partner-text")).startsWith("Ana watched Ep 5"), 10000)) === true, await B.page.textContent("#partner-text"));
       check("animations: a toad hops in with Ana's news for Ben", (await waitFor(async () => (await B.page.locator("#fx-layer .toad-msg").count()) > 0 && (await B.page.textContent("#fx-layer .toad-msg")).includes("Ana watched Ep 5"), 6000)) === true);
       check("animations: no toad for your own episode", (await A.page.locator("#fx-layer .toad-msg").count()) === 0);
+      await tick(B.page, 5);
+      check("animations: marking an episode Ana already watched is the Copy Ninja's glint", (await waitFor(async () => (await B.page.locator("#fx-layer .copy-ninja").count()) === 1 && (await B.page.textContent("#fx-layer .copy-ninja")).includes("Copied! Ana already watched it"), 3000)) === true,
+        JSON.stringify(await B.page.evaluate(() => ({ copies: document.querySelectorAll(".copy-ninja").length, text: document.getElementById("fx-layer") && document.getElementById("fx-layer").textContent.slice(0, 120), checked: document.querySelector("#ep-5 input").checked, prefs: JSON.parse(localStorage.getItem("naruto-filler:prefs:v1")) }))));
       await A.page.click("#ep-5 .ep-info");
       await A.page.click('#ep-sheet-stars .star[data-v="4"]');
       await A.page.click('#ep-sheet-reactions [data-e="🔥"]');

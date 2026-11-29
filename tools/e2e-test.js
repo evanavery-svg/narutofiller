@@ -139,7 +139,10 @@ const collapse = (nums) => {
     const closeSheetsOn = (pg) => pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
     const menuSwitch = async (id) => {
       await openMenu(); await page.click("#" + id); await closeSheets();
-      if (id === "spoiler-shield") await waitFor(() => page.evaluate(() => !document.body.classList.contains("shield-wave")), 3000); // let the blur wash finish
+      if (id === "spoiler-shield") { // the blur washes down once the menu's close event arrives: wait for it to start, then to finish
+        await waitFor(() => page.evaluate(() => document.body.classList.contains("shield-wave")), 600);
+        await waitFor(() => page.evaluate(() => !document.body.classList.contains("shield-wave")), 3000);
+      }
     };
     const openGuide = async () => { await openMenu(); await page.click("#menu-guide"); };
     const expandAllArcs = () => page.evaluate(() => document.querySelectorAll('.arc-head[aria-expanded="false"]').forEach((b) => b.click()));
@@ -395,6 +398,7 @@ const collapse = (nums) => {
     await page.click("#ep-26 .ep-info");
     check("details: filler episode says anime-only", (await page.textContent("#ep-sheet-chapters")) === "None (anime-only)" && (await page.textContent("#ep-sheet-kind")) === "Filler");
     await page.click('#ep-sheet-stars .star[data-v="5"]');
+    check("animations: five stars flare a Susanoo around them", (await page.locator("#ep-sheet .susanoo").count()) === 1);
     await page.keyboard.press("Escape");
     await openMenu();
     await page.click("#menu-top");
@@ -449,6 +453,7 @@ const collapse = (nums) => {
     const nextNum = Number((await page.textContent("#deck-num")).replace(/\D/g, ""));
     check("animations: the new description fades in word by word, with the same text", (await page.locator("#deck-desc .word").count()) > 5 && (await page.textContent("#deck-desc")) === E[nextNum - 1].desc);
     await page.click(".toast-action"); // undo
+    check("animations: Undo is Izanagi (the Sharingan opens over the screen)", (await page.locator("#fx-layer .izanagi").count()) === 1);
     await page.click('#rate-close').catch(() => {});
     // Skip = the Substitution Jutsu
     const beforeSkip = await page.textContent("#deck-num");
@@ -491,7 +496,7 @@ const collapse = (nums) => {
     await page.click("#spoiler-shield");
     check("animations: turning the shield on spins a Sharingan in beside the switch", await page.evaluate(() => document.getElementById("shield-eye").classList.contains("spin-in")));
     await closeSheets();
-    check("animations: closing the menu washes the blur down the list", await page.evaluate(() => document.body.classList.contains("shield-wave") && document.body.classList.contains("shield")));
+    check("animations: closing the menu washes the blur down the list", await waitFor(() => page.evaluate(() => document.body.classList.contains("shield-wave") && document.body.classList.contains("shield")), 1000)); // the close event comes a moment later
     await waitFor(() => page.evaluate(() => !document.body.classList.contains("shield-wave")), 3000);
     const blurOf = (sel) => page.$eval(sel, (el) => getComputedStyle(el).filter);
     const firstUnwatched = await page.evaluate(() => Number(document.querySelector(".episode:not(.is-watched)").id.slice(3)));
@@ -541,6 +546,8 @@ const collapse = (nums) => {
     // Naruto Wrapped
     await openMenu();
     await page.click("#menu-wrapped");
+    check("animations: opening Wrapped is a split second of Tsukuyomi", await page.evaluate(() => { const t = document.getElementById("tsukuyomi"); return t.matches(":popover-open") && t.classList.contains("play"); }));
+    check("animations: Tsukuyomi ends by itself", await waitFor(() => page.evaluate(() => document.getElementById("tsukuyomi").hidden), 2000));
     const watchedCount = await page.locator(".episode input:checked").count();
     check("wrapped: opens with your stats", await isOpen("wrapped-sheet") && (await page.textContent("#wrapped-count")) === String(watchedCount) && (await page.textContent("#wrapped-who")) === "Tester's Naruto");
     check("wrapped: lists your top episode and favorite arc", (await page.textContent("#wrapped-details")).includes("Ep 26") && (await page.textContent("#wrapped-details")).includes("Favorite arc"));
@@ -665,6 +672,7 @@ const collapse = (nums) => {
     await page.click("#reset-button");
     await page.click("#reset-yes");
     check("backup: (progress cleared for the test)", (await page.locator(".episode input:checked").count()) === 0);
+    check("animations: Reset Progress is Amaterasu (black flames burn the list)", (await page.locator("#fx-layer .black-flame").count()) > 8 && await page.evaluate(() => document.getElementById("episode-list").classList.contains("burned")));
     await openMenu();
     await page.setInputFiles("#restore-file", backupPath);
     await waitFor(() => isOpen("restore-sheet"), 3000);
@@ -723,6 +731,8 @@ const collapse = (nums) => {
       // 32 of 130 canon, then one more: a quarter
       ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(a.slice(0, 32))); window.NF_NO_CELEBRATION = true;`, canonN));
       await pg.click("#deck-watch");
+      check("animations: a quarter of canon awakens the Sharingan's first tomoe", await waitFor(async () => (await pg.getAttribute("#eye-chip", "data-stage")) === "1", 2000) &&
+        await pg.evaluate(() => document.getElementById("eye-chip").classList.contains("awaken")) && (await pg.getAttribute("#eye-chip", "aria-label")).includes("one tomoe"));
       check("animations: reaching a quarter of canon charges a Rasengan on the bar", await waitFor(async () => (await pg.locator("#fx-layer .rasengan").count()) === 1, 2000) && (await pg.textContent("#fx-layer .milestone-label")) === "25% of canon!");
       check("animations: the Rasengan cleans itself up", await waitFor(async () => (await pg.locator("#fx-layer .rasengan, #fx-layer .milestone-label").count()) === 0, 4000));
       await c.close();
@@ -731,11 +741,23 @@ const collapse = (nums) => {
       await pg.click("#deck-watch");
       check("animations: the last canon episode of Naruto drops the Hokage's hat", await waitFor(() => pg.evaluate(() => { const f = document.getElementById("finale"); return f.matches(":popover-open") && !!f.querySelector(".finale-hat"); }), 2000) && (await pg.textContent("#finale")).includes("Hokage"));
       check("animations: the finale is on top of the celebration", await pg.evaluate(() => document.getElementById("celebrate-sheet").open));
+      check("animations: every canon episode awakens the Mangekyō Sharingan", (await pg.getAttribute("#eye-chip", "data-stage")) === "4" && (await pg.getAttribute("#eye-chip", "aria-label")).includes("Mangekyō"));
       check("animations: the finale goes away by itself", await waitFor(() => pg.evaluate(() => document.getElementById("finale").hidden), 5000));
       await c.close();
       ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:show:v1", "shippuden"); localStorage.setItem("naruto-filler:shippuden:watched:v1", JSON.stringify(a.slice(0, -1)));`, canonS));
       await pg.click("#deck-watch");
       check("animations: the last canon episode of Shippūden blazes a chakra cloak", await waitFor(() => pg.evaluate(() => { const f = document.getElementById("finale"); return f.matches(":popover-open") && !!f.querySelector(".finale-cloak"); }), 2000));
+      await c.close();
+      // the Sharingan theme: a Mangekyō spins out of the swatch, a big Sharingan turns in the corner, and Skip is Kamui
+      ({ c, pg } = await fresh(`window.NF_NO_CELEBRATION = true;`));
+      await pg.click("#menu-open"); await pg.click("#menu-theme");
+      await pg.click('#theme-list [data-theme-preview="sharingan"]');
+      check("animations: picking the Sharingan theme spins a Mangekyō out of the swatch", (await pg.locator("#theme-sheet .mangekyo-wipe").count()) === 1);
+      await pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+      check("animations: with the Sharingan theme a big Sharingan turns in the corner", await waitFor(() => pg.evaluate(() => getComputedStyle(document.body, "::after").animationName === "sharingan-turn"), 2000));
+      await pg.click("#deck-skip");
+      check("animations: with the Sharingan theme, Skip sucks the card into Kamui", await waitFor(async () => (await pg.locator("#fx-layer .kamui-vortex").count()) === 1, 800) &&
+        await pg.evaluate(() => document.getElementById("deck-card").classList.contains("kamui")) && (await pg.locator("#fx-layer .sub-log").count()) === 0);
       await c.close();
       ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(a.slice(0, -1)));`, canonN, { reducedMotion: "reduce" }));
       await pg.click("#deck-watch");

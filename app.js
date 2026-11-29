@@ -190,6 +190,7 @@
   function noteWatched(n) {
     profile[LAST] = { n: n, at: Date.now() };
     saveProfile();
+    copyNinja(n);
   }
 
   /** Your pace: episodes marked one at a time in the last two weeks (bulk marks share
@@ -308,7 +309,7 @@
       btn.type = "button";
       btn.className = "toast-action";
       btn.textContent = actionLabel;
-      btn.addEventListener("click", function () { el.hidden = true; action(); });
+      btn.addEventListener("click", function () { el.hidden = true; if (actionLabel === "Undo") izanagi(); action(); });
       el.appendChild(btn);
     }
     el.hidden = false;
@@ -807,6 +808,162 @@
       }, 260 + i * 70);
     })(i);
   }
+  // ---------- Sharingan ----------
+  var TOMOE = '<circle cx="100" cy="50" r="13"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/>';
+  var BLADE = '<path d="M100 100 Q138 70 128 22 Q150 62 118 104 Z"/>';
+  /** A Sharingan: the iris, three tomoe (tm1–tm3) and Itachi's Mangekyō (mk); CSS shows the right ones. */
+  function sharinganSVG() {
+    return '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">' +
+      '<circle class="iris" cx="100" cy="100" r="92" fill="#d0101f" stroke="#140305" stroke-width="10"/>' +
+      '<circle class="ring" cx="100" cy="100" r="50" fill="none" stroke="#3a0509" stroke-width="3" opacity="0.7"/>' +
+      '<g class="tomoe" fill="#0c0406"><g class="tm tm1">' + TOMOE + '</g><g class="tm tm2" transform="rotate(120 100 100)">' + TOMOE +
+      '</g><g class="tm tm3" transform="rotate(240 100 100)">' + TOMOE + '</g></g>' +
+      '<g class="mk" fill="#0c0406"><circle cx="100" cy="100" r="70" fill="none" stroke="#0c0406" stroke-width="8"/>' +
+      BLADE + '<g transform="rotate(120 100 100)">' + BLADE + '</g><g transform="rotate(240 100 100)">' + BLADE + '</g></g>' +
+      '<circle class="pupil" cx="100" cy="100" r="18" fill="#0c0406"/></svg>';
+  }
+  /** One tomoe at a quarter of canon, two at half, three at three quarters, the Mangekyō at all of it. */
+  var EYE_NAMES = ["not awakened yet", "one tomoe", "two tomoe", "three tomoe", "Mangekyō Sharingan"];
+  function updateEye(canon) {
+    var el = $("eye-chip"), all = canonEpisodes.length;
+    if (!el.firstChild) el.innerHTML = sharinganSVG();
+    var stage = canon >= all ? 4 : canon >= 0.75 * all ? 3 : canon >= 0.5 * all ? 2 : canon >= 0.25 * all ? 1 : 0;
+    var before = Number(el.dataset.stage);
+    el.dataset.stage = stage;
+    el.setAttribute("aria-label", "Sharingan: " + EYE_NAMES[stage] + " (" + Math.round((canon / all) * 100) + "% of canon)");
+    if (updateEye.ready && stage > before && !reduceMotion()) {
+      replay(el, "awaken");
+      setTimeout(function () { el.classList.remove("awaken"); }, 1300);
+    }
+    updateEye.ready = true;
+  }
+  /** Undo is Izanagi: the eye opens, the tomoe spin backwards and what happened is undone. */
+  function izanagi() {
+    if (reduceMotion() || !document.body.animate) return;
+    var host = fxHost(null), eye = document.createElement("span"), flash = document.createElement("span");
+    flash.className = "izanagi-flash";
+    host.appendChild(flash);
+    fxDone(flash.animate([{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 0 }], { duration: 700, easing: "ease-out", fill: "both" }), flash);
+    eye.className = "izanagi";
+    eye.innerHTML = sharinganSVG();
+    placeAt(host, eye, window.innerWidth / 2, Math.min(window.innerHeight * 0.4, 340), 110, 110);
+    fxDone(eye.animate([
+      { transform: "scale(0.9, 0.04)", opacity: 0 },
+      { transform: "scale(1, 1)", opacity: 1, offset: 0.22 },
+      { transform: "scale(1, 1)", opacity: 1, offset: 0.75 },
+      { transform: "scale(1.05, 0.04)", opacity: 0.6, offset: 0.92 },
+      { transform: "scale(1.05, 0.04)", opacity: 0 }
+    ], { duration: 820, easing: "ease-in-out", fill: "both" }), eye);
+    var tomoe = eye.querySelector(".tomoe");
+    if (tomoe.animate) tomoe.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(-540deg)" }], // rewinding
+      { duration: 620, delay: 120, easing: "cubic-bezier(.4, 0, .2, 1)", fill: "both" });
+    buzz([8, 30, 8]);
+  }
+  /** Skip with the Sharingan theme: the card is sucked into Kamui's vortex. */
+  function kamui(card) {
+    if (reduceMotion() || !document.body.animate) return;
+    var r = card.getBoundingClientRect(), host = fxHost(card), v = document.createElement("span");
+    v.className = "kamui-vortex";
+    placeAt(host, v, r.left + r.width / 2, r.top + r.height / 2, 220, 220);
+    fxDone(v.animate([
+      { transform: "scale(0.2) rotate(0deg)", opacity: 0 },
+      { transform: "scale(1) rotate(-240deg)", opacity: 1, offset: 0.35 },
+      { transform: "scale(0.9) rotate(-480deg)", opacity: 0.9, offset: 0.65 },
+      { transform: "scale(0.05) rotate(-760deg)", opacity: 0 }
+    ], { duration: 900, easing: "ease-in-out", fill: "both" }), v);
+  }
+  /** Reset Progress: Amaterasu's black flames burn the list away. */
+  function amaterasu() {
+    if (reduceMotion() || !document.body.animate) return;
+    ["episode-list", "deck"].forEach(function (id) { replay($(id), "burned"); setTimeout(function () { $(id).classList.remove("burned"); }, 1400); });
+    var host = fxHost(null), w = window.innerWidth, h = window.innerHeight;
+    for (var i = 0; i < 16; i++) {
+      var f = document.createElement("span");
+      f.className = "black-flame";
+      f.textContent = "🔥";
+      var x = (i + 0.5) / 16 * w + (Math.random() - 0.5) * 30, size = 30 + Math.random() * 34;
+      placeAt(host, f, x, h + 20, size, size);
+      f.style.fontSize = size + "px";
+      fxDone(f.animate([
+        { transform: "translateY(0) scale(0.6)", opacity: 0 },
+        { transform: "translateY(-" + Math.round(h * 0.25) + "px) scale(1.1)", opacity: 1, offset: 0.3 },
+        { transform: "translateY(-" + Math.round(h * (0.55 + Math.random() * 0.3)) + "px) scale(0.7)", opacity: 0 }
+      ], { duration: 1100 + Math.random() * 500, delay: Math.random() * 300, easing: "ease-out", fill: "both" }), f);
+    }
+    buzz([30, 40, 30]);
+  }
+  /** Five stars: a Susanoo ribcage flares around them. */
+  var SUSANOO_SVG = (function () {
+    var ribs = "";
+    for (var i = 0; i < 4; i++) {
+      var y = 22 + i * 22, end = 58 + i * 16;
+      ribs += '<path d="M120 ' + y + ' C 84 ' + (y - 6) + ', 38 ' + (y + 6) + ', 20 ' + end + '"/>' +
+        '<path d="M120 ' + y + ' C 156 ' + (y - 6) + ', 202 ' + (y + 6) + ', 220 ' + end + '"/>';
+    }
+    return '<svg viewBox="0 0 240 130" aria-hidden="true"><ellipse cx="120" cy="66" rx="116" ry="62" fill="rgba(150, 80, 255, 0.22)"/>' +
+      '<g fill="none" stroke="#a46bff" stroke-width="7" stroke-linecap="round">' + ribs + '<path d="M120 12 V 120"/></g></svg>';
+  })();
+  function susanoo(starsEl) {
+    if (reduceMotion() || !document.body.animate) return;
+    var r = starsEl.getBoundingClientRect(), host = fxHost(starsEl), el = document.createElement("span");
+    el.className = "susanoo";
+    el.innerHTML = SUSANOO_SVG;
+    placeAt(host, el, r.left + r.width / 2, r.top + r.height / 2, r.width + 70, (r.width + 70) * 130 / 240);
+    fxDone(el.animate([
+      { transform: "scale(0.6)", opacity: 0 },
+      { transform: "scale(1.06)", opacity: 0.95, offset: 0.3 },
+      { transform: "scale(1)", opacity: 0.85, offset: 0.6 },
+      { transform: "scale(1.12)", opacity: 0 }
+    ], { duration: 1200, easing: "ease-out", fill: "both" }), el);
+  }
+  /** Marking an episode someone on your list already watched: the Copy Ninja's glint. */
+  function copyNinja(n) {
+    if (!sync.roomId) return;
+    var who = othersWho(n).filter(function (m) { return m.p[n].t < (changedAt[n] || Date.now()); });
+    if (!who.length || document.visibilityState === "hidden") return;
+    var host = fxHost(null), el = document.createElement("span");
+    el.className = "copy-ninja";
+    el.innerHTML = '<span class="copy-eye">' + sharinganSVG() + '</span><span class="copy-text"></span>';
+    el.querySelector(".copy-text").textContent = "Copied! " + nameList(who) + " already watched it";
+    host.appendChild(el);
+    if (reduceMotion() || !el.animate) { setTimeout(function () { el.remove(); }, 2200); return; }
+    fxDone(el.animate([
+      { transform: "translate(-50%, -12px) scale(0.9)", opacity: 0 },
+      { transform: "translate(-50%, 0) scale(1)", opacity: 1, offset: 0.12 },
+      { transform: "translate(-50%, 0) scale(1)", opacity: 1, offset: 0.82 },
+      { transform: "translate(-50%, -8px) scale(1)", opacity: 0 }
+    ], { duration: 2200, easing: "ease-out", fill: "both" }), el);
+    var eye = el.querySelector(".copy-eye svg");
+    if (eye.animate) eye.animate([{ transform: "rotate(0)" }, { transform: "rotate(360deg)" }], { duration: 700, easing: "cubic-bezier(.3, .7, .3, 1)" });
+  }
+  /** Opening Wrapped: a split second of Tsukuyomi (red sky, black moon, inverted colours). */
+  function tsukuyomi() {
+    var el = $("tsukuyomi");
+    if (reduceMotion() || !el) return;
+    el.hidden = false;
+    if (el.showPopover) { try { if (!el.matches(":popover-open")) el.showPopover(); } catch (e) { /* no top layer */ } }
+    replay(el, "play");
+    clearTimeout(tsukuyomi.timer);
+    tsukuyomi.timer = setTimeout(function () {
+      if (el.hidePopover) { try { el.hidePopover(); } catch (e) { /* already hidden */ } }
+      el.hidden = true;
+      el.classList.remove("play");
+    }, 820);
+  }
+  /** Switching to the Sharingan theme: a Mangekyō spins out from your finger. */
+  function mangekyoWipe(near, x, y) {
+    if (reduceMotion() || !document.body.animate) return;
+    var host = fxHost(near), el = document.createElement("span");
+    el.className = "mangekyo-wipe";
+    el.innerHTML = sharinganSVG();
+    placeAt(host, el, x, y, 80, 80);
+    fxDone(el.animate([
+      { transform: "scale(0.3) rotate(0deg)", opacity: 1 },
+      { transform: "scale(3) rotate(220deg)", opacity: 0.9, offset: 0.45 },
+      { transform: "scale(9) rotate(420deg)", opacity: 0 }
+    ], { duration: 950, easing: "cubic-bezier(.3, .6, .3, 1)", fill: "both" }), el);
+  }
+
   /** An arc just finished: the 完 seal stamps onto its header with a little ink spatter. */
   function stampSeal(a) {
     if (reduceMotion() || !a.head) return;
@@ -1147,6 +1304,7 @@
     $("progress-all-text").textContent = total + " of " + TOTAL + " total" +
       (skipped.size ? " · " + skipped.size + " skipped" : "");
     setBar("progress-canon-bar", canon, canonEpisodes.length);
+    updateEye(canon);
     // Time left, and (with a few episodes marked one at a time) your pace and finish date
     var left = upcoming(TOTAL).length;
     var pace = paceInfo();
@@ -1245,8 +1403,10 @@
     deckBusy = true;
     buzz(state === "watched" ? 12 : 6);
     resetTilt();
+    var useKamui = state === "skipped" && themeOf(prefs.theme).id === "sharingan" && !reduceMotion();
     card.classList.add(state === "watched" ? "fly-right" : "fly-left"); // the stamp lands, then it flies (or, skipped, vanishes in smoke)
-    if (state === "skipped") setTimeout(function () { substitution(card); }, 150);
+    if (useKamui) { card.classList.add("kamui"); setTimeout(function () { kamui(card); }, 90); } // Sharingan theme: Kamui's vortex
+    else if (state === "skipped") setTimeout(function () { substitution(card); }, 150);
     setTimeout(function () {
       withCelebration(function () {
         setState(n, state);
@@ -1256,7 +1416,7 @@
         updateArcProgress();
       });
       syncRow(n - 1);
-      card.classList.remove("fly-right", "fly-left");
+      card.classList.remove("fly-right", "fly-left", "kamui");
       showRatePrompt(state === "watched" ? n : 0);
       deckBusy = false;
       updateProgress();
@@ -1414,6 +1574,7 @@
     applyFilters();
     showResetConfirm(false, true);
     closeDialog($("menu-sheet"));
+    if (cleared.length) amaterasu();
     toast(CUR.short + " progress reset");
   }
 
@@ -2298,6 +2459,7 @@
         savePrefs();
         var r = sw.getBoundingClientRect();
         applyTheme(true, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
+        if (t.id === "sharingan") mangekyoWipe(sw, r.left + r.width / 2, r.top + r.height / 2);
         pop(sw);
       });
       $("theme-list").appendChild(b);
@@ -2716,7 +2878,7 @@
       var b = e.target.closest(".star");
       if (!b) return;
       onPick(Number(b.dataset.v));
-      if (b.dataset.v === "5" && b.classList.contains("on")) replay(el, "burst"); else el.classList.remove("burst");
+      if (b.dataset.v === "5" && b.classList.contains("on")) { replay(el, "burst"); susanoo(el); } else el.classList.remove("burst");
     });
   }
   function renderStars(el, value) {
@@ -3215,6 +3377,7 @@
       resetCounts(["wrapped-count", "wrapped-hours", "wrapped-days"]);
       renderWrapped();
       openDialog($("wrapped-sheet"));
+      tsukuyomi();
     });
     $("wrapped-share").addEventListener("click", shareWrapped);
     $("menu-export").addEventListener("click", function () { closeDialog($("menu-sheet")); exportBackup(); });
