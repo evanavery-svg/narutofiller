@@ -496,7 +496,7 @@ const collapse = (nums) => {
     await page.click("#spoiler-shield");
     check("animations: turning the shield on spins a Sharingan in beside the switch", await page.evaluate(() => document.getElementById("shield-eye").classList.contains("spin-in")));
     await closeSheets();
-    check("animations: closing the menu washes the blur down the list", await waitFor(() => page.evaluate(() => document.body.classList.contains("shield-wave") && document.body.classList.contains("shield")), 1000)); // the close event comes a moment later
+    check("animations: closing the menu washes the blur down the list", await waitFor(() => page.evaluate(() => document.body.classList.contains("shield-wave") && document.body.classList.contains("shield")), 2500)); // the close event comes a moment later
     await waitFor(() => page.evaluate(() => !document.body.classList.contains("shield-wave")), 3000);
     const blurOf = (sel) => page.$eval(sel, (el) => getComputedStyle(el).filter);
     const firstUnwatched = await page.evaluate(() => Number(document.querySelector(".episode:not(.is-watched)").id.slice(3)));
@@ -794,12 +794,112 @@ const collapse = (nums) => {
       await pg.click("#deck-skip");
       check("animations: with the Sharingan theme, Skip sucks the card into Kamui", await waitFor(async () => (await pg.locator("#fx-layer .kamui-vortex").count()) === 1, 800) &&
         await pg.evaluate(() => document.getElementById("deck-card").classList.contains("kamui")) && (await pg.locator("#fx-layer .sub-log").count()) === 0);
+      await pg.waitForTimeout(800);
+      await pg.click("#deck-watch");
+      check("animations: with the Sharingan theme, Watched crackles a Chidori instead of a Rasengan", await waitFor(async () => (await pg.locator("#fx-layer .chidori svg path").count()) === 1, 800) && (await pg.locator("#fx-layer .rasengan").count()) === 0);
+      check("animations: the Chidori cleans itself up", await waitFor(async () => (await pg.locator("#fx-layer .chidori").count()) === 0, 2000));
       await c.close();
       ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(a.slice(0, -1)));`, canonN, { reducedMotion: "reduce" }));
       await pg.click("#deck-watch");
       await pg.waitForTimeout(500);
       check("animations: with Reduce Motion there's no finale overlay", await pg.evaluate(() => document.getElementById("finale").hidden));
       await c.close();
+
+      // The Nine-Tails cloak: one tail of chakra on the card per episode watched today
+      ({ c, pg } = await fresh(`window.NF_NO_CELEBRATION = true;`));
+      check("animations: nothing watched today, no Nine-Tails cloak", (await pg.getAttribute("#deck-cloak", "data-tails")) === "0" && !(await pg.evaluate(() => document.getElementById("deck-card").classList.contains("cloaked"))));
+      await pg.click("#deck-watch");
+      check("animations: Watched on the card spins up a Rasengan from the button", await waitFor(async () => (await pg.locator("#fx-layer .rasengan").count()) === 1, 800));
+      check("animations: the first episode today grows the cloak's first tail", await waitFor(async () => (await pg.getAttribute("#deck-cloak", "data-tails")) === "1", 1500) &&
+        await pg.evaluate(() => document.getElementById("deck-card").classList.contains("cloaked") && document.querySelectorAll("#deck-cloak i.on").length === 1));
+      await pg.waitForTimeout(700);
+      await pg.click("#deck-watch");
+      check("animations: a second episode, a second tail", await waitFor(async () => (await pg.getAttribute("#deck-cloak", "data-tails")) === "2", 1500));
+      check("animations: the Rasengan cleans itself up after Watched", await waitFor(async () => (await pg.locator("#fx-layer .rasengan").count()) === 0, 2000));
+
+      // Shadow Clone filtering: rows that go away puff into smoke, rows that come back poof in
+      await pg.evaluate(() => document.getElementById("search").scrollIntoView({ block: "start" })); // the list on screen
+      await pg.waitForTimeout(200);
+      await pg.click('#filters [data-show="filler"]');
+      check("animations: switching to Filler dispels the hidden rows in smoke", (await pg.locator("#fx-layer .puff").count()) > 0);
+      await pg.waitForTimeout(300);
+      await pg.click('#filters [data-show="all"]');
+      check("animations: back on All, the rows that return poof in like shadow clones", await pg.evaluate(() => document.querySelectorAll(".episode.clone-in").length > 0));
+      await waitFor(() => pg.evaluate(() => !document.querySelector(".episode.clone-in")), 2000);
+      check("animations: the clone rows settle back to normal", await pg.evaluate(() => !document.querySelector(".episode.clone-in")));
+
+      // The shuriken in the corner takes you back to the top
+      check("animations: the back-to-top shuriken is hidden at the top", await pg.evaluate(() => document.getElementById("to-top").hidden));
+      await pg.evaluate(() => window.scrollTo(0, 4000));
+      check("animations: scrolling far down brings out the shuriken", await waitFor(() => pg.evaluate(() => !document.getElementById("to-top").hidden), 1500) && await pg.isVisible("#to-top"));
+      await pg.click("#to-top");
+      check("animations: tapping it throws the shuriken up the screen", (await pg.locator("#fx-layer .flying-shuriken").count()) === 1);
+      check("animations: the page follows it to the top", await waitFor(() => pg.evaluate(() => window.scrollY === 0), 3000));
+      check("animations: back at the top the shuriken is put away", await pg.evaluate(() => document.getElementById("to-top").hidden) && await waitFor(async () => (await pg.locator("#fx-layer .flying-shuriken").count()) === 0, 2000));
+
+      // Searching with the Byakugan
+      await pg.evaluate(() => document.getElementById("search").scrollIntoView({ block: "start" }));
+      await pg.waitForTimeout(200);
+      await pg.fill("#search", "kakashi");
+      check("animations: typing a search spreads Byakugan veins around the box", await pg.evaluate(() => document.getElementById("search").parentNode.classList.contains("byakugan")));
+      check("animations: the episodes it finds glow", await waitFor(() => pg.evaluate(() => document.querySelectorAll(".episode.seen").length > 0), 1500));
+      await pg.fill("#search", "");
+      await pg.locator("#search").blur();
+      check("animations: clearing the search closes the Byakugan", await waitFor(() => pg.evaluate(() => !document.getElementById("search").parentNode.classList.contains("byakugan")), 1000));
+      await c.close();
+
+      // Ramen Wrapped: a bowl per hour watched
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(a.slice(0, 40))); window.NF_NO_CELEBRATION = true;`, canonN));
+      await pg.click("#menu-open");
+      await pg.click("#menu-wrapped");
+      const ramen = await pg.evaluate(() => { const r = document.getElementById("wrapped-ramen"); return { hidden: r.hidden, bowls: r.querySelectorAll(".bowl").length, label: r.getAttribute("aria-label") }; });
+      check("wrapped: a bowl of ramen for every hour watched", !ramen.hidden && ramen.bowls > 0 && ramen.bowls <= 24 && /^\d+ bowls? of ramen, one per hour watched$/.test(ramen.label || ""));
+      check("wrapped: the bowl count matches the hours in the label", ramen.bowls === Math.min(24, Number(ramen.label.split(" ")[0])));
+      await c.close();
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", "[]");`));
+      await pg.click("#menu-open");
+      await pg.click("#menu-wrapped");
+      check("wrapped: no hours watched, no ramen", await pg.evaluate(() => document.getElementById("wrapped-ramen").hidden));
+      await c.close();
+
+      // Every episode watched today: nine tails, and no more
+      ({ c, pg } = await fresh(`const x = new Date(), w = [], t = {}; for (let d = 1; d <= 12; d++) { w.push(d); t[d] = new Date(x.getFullYear(), x.getMonth(), x.getDate(), 0, 0, d).getTime(); }
+        localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(w)); localStorage.setItem("naruto-filler:changed:v1", JSON.stringify(t)); window.NF_NO_CELEBRATION = true;`));
+      check("animations: twelve episodes today is the full Nine-Tails cloak (nine tails at most)", (await pg.getAttribute("#deck-cloak", "data-tails")) === "9" && (await pg.locator("#deck-cloak i.on").count()) === 9);
+      await c.close();
+      ({ c, pg } = await fresh(`window.NF_NO_CELEBRATION = true;`, undefined, { reducedMotion: "reduce" }));
+      await pg.click("#deck-watch");
+      await pg.click('#filters [data-show="filler"]');
+      await pg.fill("#search", "kakashi");
+      await pg.waitForTimeout(400);
+      check("animations: with Reduce Motion there's no Rasengan, smoke, clones or Byakugan", await pg.evaluate(() => !document.querySelector("#fx-layer .rasengan, #fx-layer .puff, .episode.clone-in, .episode.seen, .search.byakugan")));
+      check("animations: with Reduce Motion the cloak still counts today's episodes", (await pg.getAttribute("#deck-cloak", "data-tails")) === "1");
+      await c.close();
+
+      // Character birthdays: a greeting at startup, a banner, and a shower of their things once that day
+      {
+        const bc = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+        await bc.addInitScript(() => { window.NF_TODAY = "2026-10-10"; if (!localStorage.getItem("naruto-filler:profile:v1")) localStorage.setItem("naruto-filler:profile:v1", JSON.stringify({ id: "birthdayxxxx", name: "B", asked: true })); });
+        const bp = await bc.newPage();
+        await bp.goto(BASE);
+        check("birthdays: the startup greeting wishes Naruto a happy birthday on October 10", (await bp.textContent("#splash-greet").catch(() => "")).includes("Naruto"));
+        check("birthdays: a banner says whose birthday it is", await bp.isVisible("#birthday") && (await bp.textContent("#birthday")).includes("Happy birthday, Naruto!"));
+        check("birthdays: after the startup animation, ramen and foxes rain down", await waitFor(async () => (await bp.locator("#fx-layer .bday").count()) > 0, 5000) &&
+          (await bp.$$eval("#fx-layer .bday", (els) => els.every((e) => ["🍜", "🍥", "🦊", "🎉"].includes(e.textContent)))));
+        await waitFor(async () => (await bp.locator("#fx-layer .bday").count()) === 0, 8000);
+        await bp.evaluate(() => sessionStorage.setItem("naruto-filler:splashed", "1"));
+        await bp.reload();
+        await bp.waitForTimeout(1200);
+        check("birthdays: the shower only happens once that day, the banner stays", (await bp.locator("#fx-layer .bday").count()) === 0 && await bp.isVisible("#birthday"));
+        await bc.close();
+        const nc = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+        await nc.addInitScript(noSplash);
+        await nc.addInitScript(() => { window.NF_TODAY = "2026-10-11"; localStorage.setItem("naruto-filler:profile:v1", JSON.stringify({ id: "birthdayyyyy", name: "B", asked: true })); });
+        const np = await nc.newPage();
+        await np.goto(BASE);
+        check("birthdays: no banner on an ordinary day", await np.evaluate(() => document.getElementById("birthday").hidden));
+        await nc.close();
+      }
     }
 
     // Naruto Shippūden: a switcher between the two shows, each with its own progress

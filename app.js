@@ -360,10 +360,12 @@
     el.style.setProperty("--i", Math.max(0, i));
   }
   function setShow(value) {
+    var before = rowsOnScreen();
     prefs.show = value;
     savePrefs();
     syncShowButtons();
     applyFilters();
+    cloneFilter(before);
   }
 
   var rows = []; // index-aligned with EPISODES
@@ -1017,6 +1019,172 @@
     ], { duration: 950, easing: "cubic-bezier(.3, .6, .3, 1)", fill: "both" }), el);
   }
 
+  // ---------- More jutsu ----------
+  /** One tail of the Nine-Tails' chakra on the up-next card for each episode you've watched today (both shows). */
+  function updateCloak() {
+    var el = $("deck-cloak");
+    if (!el) return;
+    var today = myLogAll()[dayKey(startOfToday())] || [], tails = Math.min(9, today.length), before = Number(el.dataset.tails) || 0;
+    el.dataset.tails = tails;
+    Array.prototype.forEach.call(el.children, function (t, i) {
+      t.classList.toggle("on", i < tails);
+      var f = tails > 1 ? i / (tails - 1) : 0.5; // spread across the card, leaning outward, the middle ones tallest
+      t.style.setProperty("--x", (8 + f * 84).toFixed(1) + "%");
+      t.style.setProperty("--a", ((f - 0.5) * 50).toFixed(1) + "deg");
+      t.style.setProperty("--h", (46 + (1 - Math.abs(f - 0.5) * 2) * 22).toFixed(0) + "%");
+    });
+    $("deck-card").classList.toggle("cloaked", tails > 0);
+    if (updateCloak.ready && tails > before && !reduceMotion()) {
+      var fresh = el.children[tails - 1];
+      replay(fresh, "grow");
+    }
+    updateCloak.ready = true;
+  }
+  /** Watched on the card: a Rasengan spins up from the button (Chidori with the Sharingan theme). */
+  function watchedJutsu(btn) {
+    if (reduceMotion() || !document.body.animate) return;
+    var r = btn.getBoundingClientRect(), host = fxHost(null), x = r.left + 34, y = r.top + r.height / 2;
+    if (themeOf(prefs.theme).id === "sharingan") {
+      var bolt = document.createElement("span");
+      bolt.className = "chidori";
+      placeAt(host, bolt, x, y, 120, 120);
+      var draw = function () { // fresh jagged lightning every frame or two
+        var d = "";
+        for (var i = 0; i < 7; i++) {
+          var a = Math.random() * Math.PI * 2, px = 60, py = 60;
+          d += "M60 60";
+          for (var k = 0; k < 4; k++) { px += Math.cos(a) * 12 + (Math.random() - 0.5) * 14; py += Math.sin(a) * 12 + (Math.random() - 0.5) * 14; d += "L" + px.toFixed(1) + " " + py.toFixed(1); }
+        }
+        bolt.innerHTML = '<svg viewBox="0 0 120 120"><path d="' + d + '"/></svg>';
+      };
+      draw();
+      var timer = setInterval(draw, 45);
+      var anim = bolt.animate([{ transform: "scale(0.3)", opacity: 0 }, { transform: "scale(1)", opacity: 1, offset: 0.2 }, { transform: "scale(1.1)", opacity: 1, offset: 0.7 }, { transform: "scale(1.4)", opacity: 0 }],
+        { duration: 560, easing: "ease-out", fill: "both" });
+      anim.onfinish = anim.oncancel = function () { clearInterval(timer); bolt.remove(); };
+      return;
+    }
+    var ball = document.createElement("span");
+    ball.className = "rasengan";
+    placeAt(host, ball, x, y, 40, 40);
+    fxDone(ball.animate([
+      { transform: "scale(0.1) rotate(0deg)", opacity: 0 },
+      { transform: "scale(1) rotate(300deg)", opacity: 1, offset: 0.35 },
+      { transform: "scale(1.15) rotate(520deg)", opacity: 1, offset: 0.7 },
+      { transform: "scale(2) rotate(700deg)", opacity: 0 }
+    ], { duration: 560, easing: "ease-out", fill: "both" }), ball);
+  }
+  /** All / Canon / Filler: rows that go vanish like dispelled shadow clones; rows that come back poof in. */
+  function rowsOnScreen() {
+    var out = {}, vh = window.innerHeight;
+    rows.forEach(function (row, i) {
+      if (row.li.hidden || !row.li.offsetParent) return;
+      var r = row.li.getBoundingClientRect();
+      if (r.bottom > 0 && r.top < vh) out[i] = r;
+    });
+    return out;
+  }
+  function cloneFilter(before) {
+    if (reduceMotion()) return;
+    var after = rowsOnScreen(), gone = 0, back = 0;
+    Object.keys(before).forEach(function (i) {
+      if (after[i] || gone >= 14) return;
+      var r = before[i];
+      gone++;
+      smokePuff(null, r.left + r.width * 0.3, r.top + r.height / 2, { count: 4, size: 30, spread: 26, dark: !(window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches) });
+    });
+    Object.keys(after).forEach(function (i) {
+      if (before[i] || back >= 24) return;
+      var li = rows[i].li;
+      li.style.setProperty("--poof", back++ * 30 + "ms");
+      replay(li, "clone-in");
+      setTimeout(function () { li.classList.remove("clone-in"); }, 900);
+    });
+  }
+  /** The shuriken in the corner: spins and flies up, and the page follows it to the top. */
+  function initToTop() {
+    var btn = $("to-top");
+    if (!btn) return;
+    var shown = false;
+    function check() {
+      var want = window.scrollY > 1400 && !document.querySelector("dialog[open]");
+      if (want === shown) return;
+      shown = want;
+      if (want) { btn.hidden = false; replay(btn, "in"); } else btn.hidden = true;
+    }
+    window.addEventListener("scroll", function () { if (!check.frame) check.frame = requestAnimationFrame(function () { check.frame = 0; check(); }); }, { passive: true });
+    btn.addEventListener("click", function () {
+      var reduce = reduceMotion();
+      if (!reduce && btn.animate) {
+        var r = btn.getBoundingClientRect(), host = fxHost(null), star = document.createElement("span");
+        star.className = "flying-shuriken";
+        star.innerHTML = btn.innerHTML;
+        placeAt(host, star, r.left + r.width / 2, r.top + r.height / 2, r.width, r.height);
+        fxDone(star.animate([{ transform: "translateY(0) rotate(0deg)", opacity: 1 }, { transform: "translateY(-" + (r.top + 60) + "px) rotate(1440deg)", opacity: 1 }],
+          { duration: 650, easing: "cubic-bezier(.4, 0, .7, .2)", fill: "both" }), star);
+        btn.hidden = true;
+        shown = false;
+        buzz(10);
+      }
+      window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    });
+  }
+  /** Searching with the Byakugan: veins spread around the box, and what it finds glows. */
+  function byakuganSearch(active) {
+    var wrap = $("search").parentNode;
+    wrap.classList.toggle("byakugan", !!active && !reduceMotion());
+    if (!active || reduceMotion()) return;
+    clearTimeout(byakuganSearch.timer);
+    byakuganSearch.timer = setTimeout(function () { // once the list has redrawn
+      var on = rowsOnScreen(), k = 0;
+      Object.keys(on).forEach(function (i) {
+        if (k >= 16) return;
+        var li = rows[i].li;
+        li.style.setProperty("--poof", k++ * 35 + "ms");
+        replay(li, "seen");
+        setTimeout(function () { li.classList.remove("seen"); }, 1100);
+      });
+    }, 260);
+  }
+  /** Birthdays: a greeting and a shower of that character's things. */
+  var BIRTHDAYS = {
+    "10-10": ["Naruto", ["🍜", "🍥", "🦊", "🎉"]], "07-23": ["Sasuke", ["⚡", "🔥", "🍅"]], "03-28": ["Sakura", ["🌸", "💪", "🎉"]],
+    "09-15": ["Kakashi", ["📙", "⚡", "🐕"]], "12-27": ["Hinata", ["💜", "🌸", "🍥"]], "06-09": ["Itachi", ["🐦‍⬛", "🍡", "🔴"]],
+    "01-19": ["Gaara", ["🏜️", "🌵", "🎉"]], "09-22": ["Shikamaru", ["☁️", "♟️", "🦌"]], "11-27": ["Rock Lee", ["💪", "🔥", "🟢"]],
+    "11-11": ["Jiraiya", ["🐸", "📖", "🎉"]], "08-02": ["Tsunade", ["🎲", "🍶", "🐌"]], "05-01": ["Chōji", ["🍖", "🥔", "🦋"]],
+    "09-23": ["Ino", ["🌸", "💐", "🌼"]], "07-03": ["Neji", ["🌀", "🕊️", "👁️"]], "02-18": ["Iruka", ["🍜", "📚", "🎉"]]
+  };
+  function todayBirthday() {
+    var d = window.NF_TODAY ? new Date(window.NF_TODAY + "T12:00:00") : new Date();
+    var b = BIRTHDAYS[pad2(d.getMonth() + 1) + "-" + pad2(d.getDate())];
+    return b ? { name: b[0], emoji: b[1], key: dayKey(d) } : null;
+  }
+  function initBirthday() {
+    var b = todayBirthday(), el = $("birthday");
+    if (!b || !el) return;
+    el.textContent = "🎂 Happy birthday, " + b.name + "! " + b.emoji.join("");
+    el.hidden = false;
+    var seenKey = "naruto-filler:birthday:v1";
+    try { if (window.localStorage.getItem(seenKey) === b.key) return; window.localStorage.setItem(seenKey, b.key); } catch (e) { return; }
+    whenSplashDone(function () { birthdayShower(b); });
+  }
+  function birthdayShower(b) {
+    if (reduceMotion() || !document.body.animate) return;
+    var host = fxHost(null), w = window.innerWidth, h = window.innerHeight;
+    for (var i = 0; i < 26; i++) {
+      var e = document.createElement("span");
+      e.className = "bday";
+      e.textContent = b.emoji[i % b.emoji.length];
+      var size = 22 + Math.random() * 18;
+      placeAt(host, e, Math.random() * w, -30, size, size);
+      e.style.fontSize = size + "px";
+      fxDone(e.animate([
+        { transform: "translate(0, 0) rotate(0deg)", opacity: 1 },
+        { transform: "translate(" + ((Math.random() - 0.5) * 120).toFixed(0) + "px, " + (h + 60) + "px) rotate(" + ((Math.random() - 0.5) * 540).toFixed(0) + "deg)", opacity: 0.9 }
+      ], { duration: 2200 + Math.random() * 1400, delay: Math.random() * 900, easing: "cubic-bezier(.3, .1, .6, 1)", fill: "both" }), e);
+    }
+  }
+
   /** An arc just finished: the 完 seal stamps onto its header with a little ink spatter. */
   function stampSeal(a) {
     if (reduceMotion() || !a.head) return;
@@ -1458,6 +1626,7 @@
     buzz(state === "watched" ? 12 : 6);
     resetTilt();
     var useKamui = state === "skipped" && themeOf(prefs.theme).id === "sharingan" && !reduceMotion();
+    if (state === "watched") watchedJutsu($("deck-watch"));
     card.classList.add(state === "watched" ? "fly-right" : "fly-left"); // the stamp lands, then it flies (or, skipped, vanishes in smoke)
     if (useKamui) { card.classList.add("kamui"); setTimeout(function () { kamui(card); }, 90); } // Sharingan theme: Kamui's vortex
     else if (state === "skipped") setTimeout(function () { substitution(card); }, 150);
@@ -1538,6 +1707,8 @@
     var st = streaks(myLogAll()), next = nextEpisode(), bits = [];
     if (st.current) bits.push("🔥 " + plural(st.current, "day") + (st.current > 1 ? " in a row" : ""));
     bits.push(next ? "Next: " + (SHIPPUDEN ? "Shippūden " : "") + "Ep " + next.number : "All caught up!");
+    var bday = todayBirthday();
+    if (bday) bits.unshift("🎂 " + bday.name + "'s birthday");
     $("splash-greet").textContent = bits.join(" · ");
     var elapsed = Date.now() - (window.NF_SPLASH_START || Date.now());
     var t1 = setTimeout(finishSplash, Math.max(0, SPLASH_MS - elapsed));
@@ -1764,6 +1935,25 @@
     countUp($("wrapped-hours"), d.hours, { ms: 1000, delay: 530 });
     countUp($("wrapped-days"), d.days, { ms: 1000, delay: 610 });
     $("wrapped-days-label").textContent = d.days === 1 ? "day" : "days";
+    // One bowl of ramen per hour watched: they drop in one by one and steam
+    var ramen = $("wrapped-ramen"), bowls = Math.min(d.hours, 24);
+    ramen.textContent = "";
+    ramen.hidden = !d.hours;
+    ramen.setAttribute("aria-label", plural(d.hours, "bowl") + " of ramen, one per hour watched");
+    for (var b = 0; b < bowls; b++) {
+      var bowl = document.createElement("span");
+      bowl.className = "bowl";
+      bowl.textContent = "🍜";
+      bowl.style.setProperty("--i", b);
+      ramen.appendChild(bowl);
+    }
+    if (d.hours > bowls) {
+      var more = document.createElement("span");
+      more.className = "bowl-more";
+      more.textContent = "+" + (d.hours - bowls);
+      more.style.setProperty("--i", bowls);
+      ramen.appendChild(more);
+    }
     var box = $("wrapped-details");
     box.textContent = "";
     function line(label, value) {
@@ -1887,6 +2077,7 @@
       buzz([12, 50, 20]);
     }
     updateStreak.level = level;
+    updateCloak();
     chip.hidden = !st.current;
     $("streak-count").textContent = st.current;
     chip.classList.toggle("at-risk", !!st.current && !st.today);
@@ -4021,6 +4212,8 @@
   function init() {
     initSplash();
     initShowSwitch();
+    initToTop();
+    initBirthday();
     buildFilters();
     buildList();
     buildMap($("guide-map"), mapCells.guide);
@@ -4031,7 +4224,9 @@
     search.addEventListener("input", function () {
       query = normalize(search.value.trim());
       scheduleFilters();
+      byakuganSearch(!!query);
     });
+    search.addEventListener("blur", function () { if (!query) byakuganSearch(false); });
     search.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && search.value) { search.value = ""; query = ""; applyFilters(); }
     });

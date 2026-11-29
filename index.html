@@ -136,6 +136,7 @@
     </div>
 
     <section class="progress" aria-labelledby="tracker-title">
+      <p id="birthday" class="birthday" hidden></p>
       <div class="progress-head">
         <h2 id="tracker-title" class="progress-title"><span id="progress-canon-text">0 of 130</span> canon watched</h2>
         <span id="eye-chip" class="eye-chip" data-stage="0" role="img" aria-label="Sharingan: not awakened yet"></span>
@@ -178,6 +179,8 @@
       <div id="deck-layer-2" class="deck-layer layer-2" data-kind="none" aria-hidden="true"></div>
       <div id="deck-layer-1" class="deck-layer layer-1" data-kind="none" aria-hidden="true"></div>
       <article id="deck-card" class="deck-card" data-kind="canon" aria-live="polite">
+        <!-- the Nine-Tails' chakra: one tail rising behind the card's text for each episode you've watched today -->
+        <div id="deck-cloak" class="deck-cloak" data-tails="0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="deck-top">
           <span id="deck-arc" class="deck-arc"></span>
           <span id="deck-kind" class="deck-kind"></span>
@@ -224,6 +227,8 @@
 
     <div id="episode-list" class="arc-list" aria-label="Episodes by arc"></div>
     <p id="empty-state" class="empty-state" hidden>No episodes match.</p>
+    <!-- appears once you've scrolled far down the list -->
+    <button type="button" id="to-top" class="to-top" aria-label="Back to top" hidden><svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 4 L58 42 L96 50 L58 58 L50 96 L42 58 L4 50 L42 42 Z"/><circle cx="50" cy="50" r="9"/></svg></button>
   </main>
 
   <footer class="app-version">Version 0.1</footer>
@@ -548,6 +553,7 @@
           <div><span id="wrapped-hours" class="wrapped-big">0</span><span class="wrapped-small">hours</span></div>
           <div><span id="wrapped-days" class="wrapped-big">0</span><span id="wrapped-days-label" class="wrapped-small">days</span></div>
         </div>
+        <div id="wrapped-ramen" class="wrapped-ramen" role="img"></div>
         <div id="wrapped-details" class="wrapped-details"></div>
       </div>
       <div class="button-stack">

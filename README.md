@@ -75,6 +75,14 @@ To keep things simple, the site sorts episodes into just two categories:
     - **Copy Ninja:** on a shared list, marking an episode someone already watched shows "Copied! Ana already watched it" with a spinning Sharingan.
     - **Tsukuyomi:** opening Wrapped flashes a split second of Tsukuyomi: inverted colors, a red sky and a black moon.
     - **The Sharingan theme comes alive:** a huge faint Sharingan turns slowly in the bottom corner, picking the theme spins a Mangekyō out of its swatch, and the shared list's loading dot becomes a spinning tomoe.
+    - **Chidori:** with the Sharingan theme, **Watched** crackles a ball of lightning from the button instead of the Rasengan.
+  - **Rasengan on Watched:** tapping **Watched** on the up-next card spins a small Rasengan out of the button.
+  - **Nine-Tails cloak:** each episode you watch today grows a tail of orange chakra rising behind the up-next card, up to all nine, and the card takes on an orange glow. It starts again tomorrow (it counts both shows).
+  - **Shadow Clone filtering:** switching All / Canon / Filler dispels the rows that disappear in puffs of smoke, and the rows that come back poof in one after another.
+  - **Back to top:** far down the list, a shuriken appears in the corner. Tap it and it spins up the screen while the page follows it to the top.
+  - **Byakugan search:** typing in the search box spreads Byakugan veins out from its sides, and the episodes it finds glow in turn.
+  - **Character birthdays:** on Naruto's, Sasuke's, Sakura's, Kakashi's, Hinata's, Itachi's, Gaara's and other characters' birthdays, the startup greeting and a banner wish them a happy birthday, and the first time you open the app that day, their things rain down the screen (ramen and foxes on October 10, cherry blossoms on March 28…).
+  - **Ramen Wrapped:** Wrapped gets a bowl of ramen for every hour you've watched (up to 24, then "+N"), dropping in one by one with a little steam.
   - **Finale:** watching the last canon episode of Naruto drops the Hokage's hat onto the screen. For Shippūden, a blazing orange chakra cloak flickers around the edges. Both appear on top of the celebration and go away by themselves.
 - **Up-next card.** A big card shows the next episode to watch: its arc, number, title and a short description, colored **green for canon** and **red for filler**. Two more cards peek out behind it, like a deck.
   - **Watched** flips the card away to the right and brings up the next one.
@@ -461,7 +469,13 @@ OK: 220 episodes, numbered 1–220, no gaps or duplicates.
   - a 29-day streak has the blue flame, and day 30 levels up to the black flame
   - a quarter of canon charges a Rasengan with a "25% of canon!" label, which cleans itself up
   - the last canon episode drops the Hokage's hat (Naruto) or blazes a chakra cloak (Shippūden), on top of the celebration, and it goes away by itself; with Reduce Motion there's none
-  - Sharingan: a quarter of canon awakens the first tomoe and all of it the Mangekyō; Undo opens Izanagi; Wrapped flashes Tsukuyomi (which ends by itself); five stars flare a Susanoo; Reset burns the list with Amaterasu; and with the Sharingan theme, picking it spins a Mangekyō out of the swatch, a big Sharingan turns in the corner, and Skip sucks the card into Kamui
+  - Sharingan: a quarter of canon awakens the first tomoe and all of it the Mangekyō; Undo opens Izanagi; Wrapped flashes Tsukuyomi (which ends by itself); five stars flare a Susanoo; Reset burns the list with Amaterasu; and with the Sharingan theme, picking it spins a Mangekyō out of the swatch, a big Sharingan turns in the corner, and Skip sucks the card into Kamui, and Watched crackles a Chidori
+  - Watched spins up a Rasengan, and each episode today grows one more tail of the Nine-Tails cloak (nine at most; none with nothing today); with Reduce Motion the tails still count but nothing spins
+  - switching to Filler dispels the hidden rows in smoke, and back on All the returning rows poof in and settle
+  - the back-to-top shuriken is hidden at the top, appears far down, flies up when tapped while the page scrolls to the top, and then is put away
+  - typing a search spreads the Byakugan veins and the found episodes glow; clearing it closes the Byakugan
+  - Wrapped has a bowl of ramen per hour watched, and none with nothing watched
+  - on October 10 the startup greeting and a banner wish Naruto a happy birthday, ramen and foxes rain down once that day, and there's no banner on an ordinary day
 - **Swipe to close** (a simulated touch screen): the sheet follows a drag, a short slow drag springs back, a long drag or a quick flick closes it, and a drag on a scrolled-down sheet scrolls instead.
 - **Your name:**
   - the first launch asks for it, and **Not Now** isn't asked again
@@ -584,7 +598,7 @@ It checks:
 - **Leave:** stopping sharing, and staying left after a reload.
 - **Security rules:** listing rooms, malformed codes, unexpected fields, deletes, and other collections are all refused.
 
-The last runs passed all 387 checks in `e2e-test.js` and all 89 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
+The last runs passed all 416 checks in `e2e-test.js` and all 89 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
 
 ## Legal
 

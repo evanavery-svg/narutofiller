@@ -313,7 +313,7 @@ button:disabled { opacity: 0.4; cursor: default; }
   writing-mode: vertical-rl; font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif;
   font-size: 50px; font-weight: 700; line-height: 1; color: #fff; opacity: 0.09; letter-spacing: 0.04em;
 }
-.deck-card > :not(.deck-mark):not(.deck-stamp) { position: relative; z-index: 1; }
+.deck-card > :not(.deck-mark):not(.deck-stamp):not(.deck-cloak) { position: relative; z-index: 1; }
 
 /* ---------- Two and a half years later… (the first trip to Shippūden) ---------- */
 .timeskip {
@@ -530,6 +530,87 @@ button:disabled { opacity: 0.4; cursor: default; }
   width: 9px; height: 9px; background: radial-gradient(circle at 50% 24%, #140305 0 22%, transparent 25%), radial-gradient(circle, #140305 0 18%, #d0101f 20%);
   animation: tomoe-spin 0.9s linear infinite;
 }
+
+/* ---------- The Nine-Tails' chakra: a tail behind the up-next card for each episode watched today ---------- */
+.deck-cloak { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; border-radius: inherit; }
+.deck-cloak i {
+  position: absolute; bottom: -14px; left: calc(var(--x, 50%) - 24px); width: 48px; height: var(--h, 58%); transform-origin: 50% 100%;
+  border-radius: 50% 50% 40% 40% / 80% 80% 20% 20%; filter: blur(4px); opacity: 0;
+  background: linear-gradient(to top, rgba(255, 120, 0, 0.15), rgba(255, 140, 20, 0.6) 30%, rgba(255, 196, 80, 0.55) 68%, rgba(255, 230, 150, 0));
+  transform: rotate(var(--a, 0deg)) scaleY(0); transition: opacity 0.4s, transform 0.5s cubic-bezier(.3, 1.4, .5, 1);
+}
+.deck-cloak i.on { opacity: 1; transform: rotate(var(--a, 0deg)) scaleY(1); animation: tail-sway 1.5s ease-in-out infinite alternate; }
+.deck-cloak i:nth-child(even).on { animation-duration: 1.15s; animation-delay: -0.4s; }
+.deck-cloak i:nth-child(3n).on { animation-duration: 1.8s; animation-delay: -0.9s; }
+.deck-cloak i.on.grow { animation: tail-grow 0.8s cubic-bezier(.3, 1.5, .5, 1), tail-sway 1.5s 0.8s ease-in-out infinite alternate; }
+@keyframes tail-sway { from { transform: rotate(calc(var(--a, 0deg) - 6deg)) scaleY(0.92); } to { transform: rotate(calc(var(--a, 0deg) + 6deg)) scaleY(1.06); } }
+@keyframes tail-grow { from { transform: rotate(var(--a, 0deg)) scaleY(0); opacity: 0; } 60% { transform: rotate(var(--a, 0deg)) scaleY(1.2); opacity: 1; } to { transform: rotate(var(--a, 0deg)) scaleY(1); } }
+.deck-card.cloaked { box-shadow: 0 14px 30px -12px rgba(0, 0, 0, 0.45), 0 0 24px 3px rgba(255, 140, 20, 0.5); }
+
+/* ---------- Watched on the card: a Rasengan (or, with the Sharingan theme, Chidori) ---------- */
+.chidori, .flying-shuriken, .bday { position: absolute; pointer-events: none; will-change: transform, opacity; }
+.chidori { border-radius: 50%; background: radial-gradient(circle, rgba(225, 245, 255, 0.95) 0 9%, rgba(100, 180, 255, 0.4) 28%, transparent 60%); }
+.chidori svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.chidori path { fill: none; stroke: #e3f5ff; stroke-width: 2.2; stroke-linejoin: round; filter: drop-shadow(0 0 3px #7ccbff) drop-shadow(0 0 8px #2b8cff); }
+
+/* ---------- Shadow Clone filtering: rows coming back poof in ---------- */
+.episode.clone-in { animation: clone-in 0.45s var(--poof, 0ms) cubic-bezier(.3, 1.3, .5, 1) backwards; }
+@keyframes clone-in { from { opacity: 0; transform: scale(0.94) translateX(-10px); filter: blur(6px); } }
+
+/* ---------- The shuriken that takes you back to the top ---------- */
+.to-top {
+  position: fixed; right: calc(16px + var(--safe-right)); bottom: calc(22px + var(--safe-bottom)); z-index: 40;
+  display: grid; place-items: center; width: 50px; height: 50px; padding: 0; border: 0; border-radius: 50%;
+  background: var(--material); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18), inset 0 0 0 1px var(--separator); cursor: pointer;
+}
+.to-top[hidden] { display: none; }
+.to-top svg, .flying-shuriken svg { width: 30px; height: 30px; fill: #8e8e96; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.25)); }
+.to-top svg circle, .flying-shuriken svg circle { fill: var(--bg); }
+.flying-shuriken { display: grid; place-items: center; }
+.to-top.in { animation: shuriken-in 0.55s cubic-bezier(.3, 1.4, .5, 1); }
+.to-top.in svg { animation: shuriken-spin 0.55s ease-out; }
+@keyframes shuriken-in { from { opacity: 0; transform: translateY(20px) scale(0.6); } }
+@keyframes shuriken-spin { from { transform: rotate(-540deg); } }
+.to-top:active { transform: scale(0.92); }
+
+/* ---------- Searching with the Byakugan ---------- */
+.search::before, .search::after {
+  content: ""; position: absolute; top: -12px; bottom: -12px; width: 64px; z-index: 0; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 70 60%27%3E%3Cg fill=%27none%27 stroke=%27%23b4a8ff%27 stroke-width=%271.6%27 stroke-linecap=%27round%27%3E%3Cpath d=%27M70 30C56 28 46 20 30 13M48 22C41 17 37 10 35 3M70 30C56 32 45 40 30 47M46 38C40 44 38 50 36 57M62 30C50 30 38 31 22 29M36 30C30 26 24 24 16 23M38 31C31 35 25 37 17 39%27/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; opacity: 0; transition: opacity 0.35s, transform 0.45s cubic-bezier(.3, 1.3, .5, 1);
+}
+.search::before { left: -10px; transform: scaleX(0.4); transform-origin: right center; }
+.search::after { right: -10px; transform: scaleX(-0.4); transform-origin: left center; }
+.search input { position: relative; z-index: 1; }
+.search-icon { z-index: 2; }
+.search.byakugan::before { opacity: 0.85; transform: scaleX(1); }
+.search.byakugan::after { opacity: 0.85; transform: scaleX(-1); }
+.search.byakugan input { box-shadow: 0 0 0 2px rgba(180, 168, 255, 0.75), 0 0 18px rgba(169, 155, 230, 0.55); }
+.search.byakugan .search-icon { stroke: #8f7fe0; }
+.episode.seen { animation: seen 1s var(--poof, 0ms) ease; }
+@keyframes seen { 0% { box-shadow: inset 0 0 0 999px rgba(169, 155, 230, 0); } 30% { box-shadow: inset 0 0 0 999px rgba(169, 155, 230, 0.24); } 100% { box-shadow: inset 0 0 0 999px rgba(169, 155, 230, 0); } }
+
+/* ---------- Birthdays ---------- */
+.birthday {
+  margin: 0 0 12px; padding: 8px 12px; border-radius: 12px; background: var(--tint); color: var(--accent-text);
+  font-size: 14px; font-weight: 700; text-align: center; animation: bday-in 0.6s cubic-bezier(.3, 1.4, .5, 1);
+}
+.birthday[hidden] { display: none; }
+@keyframes bday-in { from { opacity: 0; transform: translateY(-6px) scale(0.96); } }
+.bday { line-height: 1; }
+
+/* ---------- Wrapped: a bowl of ramen for every hour ---------- */
+.wrapped-ramen { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 2px 3px; margin: 12px 0 2px; }
+.wrapped-ramen[hidden] { display: none; }
+.bowl { position: relative; font-size: 24px; line-height: 1; animation: bowl-drop 0.45s calc(var(--i, 0) * 70ms + 700ms) cubic-bezier(.3, 1.5, .5, 1) backwards; }
+@keyframes bowl-drop { from { opacity: 0; transform: translateY(-46px) rotate(-25deg); } }
+.bowl::after { /* steam */
+  content: ""; position: absolute; left: 50%; top: -6px; width: 6px; height: 12px; margin-left: -3px; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.75); filter: blur(2px); opacity: 0;
+  animation: steam 1.8s calc(var(--i, 0) * 70ms + 1150ms) ease-out infinite;
+}
+@keyframes steam { 0% { opacity: 0; transform: translateY(4px) scale(0.6); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-16px) scale(1.5); } }
+.bowl-more { align-self: center; margin-left: 4px; font-size: 15px; font-weight: 800; animation: bowl-drop 0.45s calc(var(--i, 0) * 70ms + 700ms) ease-out backwards; }
 
 /* ---------- Layout ---------- */
 .container {
