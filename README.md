@@ -36,7 +36,11 @@ To keep things simple, the site sorts episodes into just two categories:
   - **Haptics:** on Android, marking an episode, a badge and a rank-up give a light buzz. (iPhones don't let web pages use the vibration motor.)
   - **Press feedback:** chips, round buttons and links shrink a touch when pressed.
   - **Arcs and rows:** arc sections unfold and fold smoothly, and rows and arcs rise in as they appear.
-  - **Startup:** a Sharingan intro plays when the app opens (about 2 seconds). The eye opens, the three tomoe spin down to a stop, and you fly through it into the app.
+  - **Startup:** a Sharingan intro plays when the app opens (about 2 seconds). The eye opens, its tomoe spin down to a stop, and you fly through it into the app.
+    - **It's Sasuke's Sharingan, where you are in the story** (the furthest episode you've watched or skipped in either show): still dormant before Naruto episode 16, one tomoe from episode 16 (his fight with Haku), two from 30 (the Forest of Death), three from 133 (the Valley of the End), and his own Mangekyō from Shippūden episode 141.
+    - **The moment you mark that episode, it awakens:** the screen goes dark red, the eye opens at its old stage, the new tomoe (or the Mangekyō) spins in with a red flash, and it says "Sasuke's Sharingan awakens!" (then "grows", "matures", and "Sasuke's Mangekyō Sharingan"). Tap to skip it. It respects the menu switch and Reduce Motion too.
+    - **Every third launch is the Summoning Jutsu instead:** the five hand signs (Boar, Dog, Bird, Monkey, Ram) flash one after another, the hands slam down, a summoning seal spreads, and a toad, slug or snake (taking turns) appears in a puff of smoke. The Sharingan is still the main one.
+    - **Under either one:** your streak and what's next, like "🔥 12 days in a row · Next: Ep 45".
     - Tap it to skip.
     - It plays once per launch, not on reloads or automatic updates.
     - **⋯ → Startup animation** turns it off.
@@ -435,6 +439,9 @@ OK: 220 episodes, numbered 1–220, no gaps or duplicates.
   - it's gone within about 2 seconds, and a tap skips it
   - it doesn't replay on a reload, but does on the next launch
   - the menu switch and Reduce Motion both turn it off
+  - Sasuke's eye is dormant before episode 16, then has one, two and three tomoe at 16, 30 and 133; Shippūden starts at three and episode 141 brings his Mangekyō
+  - marking episode 16 (or Shippūden's 141) plays the awakening, the new tomoe spins in, and a tap skips it
+  - every third launch is the Summoning Jutsu's hand signs, with "Next: Ep 4" under it, and the launch after is the Sharingan again
 - **Animations:**
   - the selector's thumb follows the choice
   - **Watched** stamps the card before it flies, and the next card comes up
@@ -577,8 +584,8 @@ It checks:
 - **Leave:** stopping sharing, and staying left after a reload.
 - **Security rules:** listing rooms, malformed codes, unexpected fields, deletes, and other collections are all refused.
 
-The last runs passed all 378 checks in `e2e-test.js` and all 89 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
+The last runs passed all 387 checks in `e2e-test.js` and all 89 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
 
 ## Legal
 
-This is an unofficial fan project. It isn't affiliated with or endorsed by Masashi Kishimoto, Shueisha, Studio Pierrot, TV Tokyo or VIZ Media. The logo and app icons show the Hidden Leaf village symbol from *Naruto*, redrawn for this site (`tools/make-icons.js`), and the startup animation is a Sharingan drawn as inline SVG in `index.html`. The site uses no official artwork or character images. The symbols belong to their owners, and they're used here only to identify the show. Episode titles are listed for identification only.
+This is an unofficial fan project. It isn't affiliated with or endorsed by Masashi Kishimoto, Shueisha, Studio Pierrot, TV Tokyo or VIZ Media. The logo and app icons show the Hidden Leaf village symbol from *Naruto*, redrawn for this site (`tools/make-icons.js`), and the startup animations (the Sharingan, Sasuke's Mangekyō and the summoning seal) are drawn as inline SVG in `index.html`. The site uses no official artwork or character images. The symbols belong to their owners, and they're used here only to identify the show. Episode titles are listed for identification only.

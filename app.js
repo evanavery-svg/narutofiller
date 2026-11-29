@@ -811,6 +811,7 @@
   // ---------- Sharingan ----------
   var TOMOE = '<circle cx="100" cy="50" r="13"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/>';
   var BLADE = '<path d="M100 100 Q138 70 128 22 Q150 62 118 104 Z"/>';
+  var S_BLADE = '<path d="M100 100 C122 80 124 52 100 36 C106 58 92 80 100 100 Z"/>';
   /** A Sharingan: the iris, three tomoe (tm1–tm3) and Itachi's Mangekyō (mk); CSS shows the right ones. */
   function sharinganSVG() {
     return '<svg viewBox="0 0 200 200" aria-hidden="true" focusable="false">' +
@@ -820,6 +821,8 @@
       '</g><g class="tm tm3" transform="rotate(240 100 100)">' + TOMOE + '</g></g>' +
       '<g class="mk" fill="#0c0406"><circle cx="100" cy="100" r="70" fill="none" stroke="#0c0406" stroke-width="8"/>' +
       BLADE + '<g transform="rotate(120 100 100)">' + BLADE + '</g><g transform="rotate(240 100 100)">' + BLADE + '</g></g>' +
+      '<g class="smk" fill="#0c0406"><circle cx="100" cy="100" r="60" fill="none" stroke="#0c0406" stroke-width="7"/>' + // Sasuke's Mangekyō
+      S_BLADE + '<g transform="rotate(120 100 100)">' + S_BLADE + '</g><g transform="rotate(240 100 100)">' + S_BLADE + '</g></g>' +
       '<circle class="pupil" cx="100" cy="100" r="18" fill="#0c0406"/></svg>';
   }
   /** One tomoe at a quarter of canon, two at half, three at three quarters, the Mangekyō at all of it. */
@@ -837,6 +840,56 @@
     }
     updateEye.ready = true;
   }
+  /** Sasuke's Sharingan where you are in the story (the furthest episode you've watched or skipped, in
+   *  either show): dormant, one tomoe (Naruto ep 16), two (ep 30), three (ep 133), his Mangekyō
+   *  (Shippūden ep 141). The startup animation shows it; index.html works it out the same way. */
+  function sasukeStage() {
+    function furthest(show) {
+      var m = 0;
+      if (show === CUR) { watched.forEach(function (n) { m = Math.max(m, n); }); skipped.forEach(function (n) { m = Math.max(m, n); }); return m; }
+      if (!show) return 0;
+      var st = showStorage(show);
+      [st.watched, st.skipped].forEach(function (k) { (load(k, []) || []).forEach(function (n) { if (typeof n === "number") m = Math.max(m, n); }); });
+      return m;
+    }
+    var na = furthest(SHOWS.naruto), sh = furthest(SHOWS.shippuden);
+    return sh >= 141 ? 4 : sh > 0 || na >= 133 ? 3 : na >= 30 ? 2 : na >= 16 ? 1 : 0;
+  }
+  var SASUKE_AWAKENS = [null,
+    ["Sasuke's Sharingan awakens!", "One tomoe"],
+    ["Sasuke's Sharingan grows", "Two tomoe"],
+    ["Sasuke's Sharingan matures", "Three tomoe, fully awakened"],
+    ["Sasuke's Mangekyō Sharingan", "His own, at last"]];
+  function checkSasuke() {
+    var st = sasukeStage(), before = checkSasuke.last;
+    checkSasuke.last = st;
+    document.documentElement.setAttribute("data-sasuke", String(st));
+    if (before != null && st > before) sasukeAwakens(before, st);
+  }
+  /** Marking the episode where Sasuke unlocks a new tomoe (or his Mangekyō) plays the eye awakening. */
+  function sasukeAwakens(from, to) {
+    var el = $("awaken");
+    if (!el || reduceMotion() || window.NF_NO_CELEBRATION || prefs.splash === false) return;
+    el.innerHTML = '<span class="awaken-eye" data-stage="' + from + '">' + sharinganSVG() + '</span>' +
+      '<p class="awaken-caption"></p><p class="awaken-sub"></p>';
+    el.querySelector(".awaken-caption").textContent = SASUKE_AWAKENS[to][0];
+    el.querySelector(".awaken-sub").textContent = SASUKE_AWAKENS[to][1];
+    el.hidden = false;
+    if (el.showPopover) { try { if (!el.matches(":popover-open")) el.showPopover(); } catch (e) { /* no top layer */ } }
+    replay(el, "play");
+    var eye = el.querySelector(".awaken-eye");
+    clearTimeout(sasukeAwakens.t1); clearTimeout(sasukeAwakens.t2);
+    sasukeAwakens.t1 = setTimeout(function () { eye.dataset.stage = to; replay(eye, "up"); buzz([20, 40, 60]); }, 750); // the new tomoe spin in
+    var close = function () {
+      clearTimeout(sasukeAwakens.t2);
+      if (el.hidePopover) { try { el.hidePopover(); } catch (e) { /* already hidden */ } }
+      el.hidden = true;
+      el.classList.remove("play");
+    };
+    el.onclick = close; // tap to skip
+    sasukeAwakens.t2 = setTimeout(close, 2800);
+  }
+
   /** Undo is Izanagi: the eye opens, the tomoe spin backwards and what happened is undone. */
   function izanagi() {
     if (reduceMotion() || !document.body.animate) return;
@@ -1305,6 +1358,7 @@
       (skipped.size ? " · " + skipped.size + " skipped" : "");
     setBar("progress-canon-bar", canon, canonEpisodes.length);
     updateEye(canon);
+    checkSasuke();
     // Time left, and (with a few episodes marked one at a time) your pace and finish date
     var left = upcoming(TOTAL).length;
     var pace = paceInfo();
@@ -1467,7 +1521,7 @@
   }
 
   // ---------- Startup animation ----------
-  var SPLASH_MS = 1500; // when the fly-through starts (matches styles.css)
+  var SPLASH_MS = document.documentElement.getAttribute("data-splash") === "summon" ? 1800 : 1500; // when it gives way (matches styles.css)
   var splash = { done: false, queue: [] };
   /** Runs fn now, or as the startup animation gives way to the app. */
   function whenSplashDone(fn) { if (splash.done) fn(); else splash.queue.push(fn); }
@@ -1480,6 +1534,11 @@
   function initSplash() {
     var el = $("splash");
     if (!el || getComputedStyle(el).display === "none") { if (el) el.remove(); finishSplash(); return; }
+    // Under the eye: your streak and what's next
+    var st = streaks(myLogAll()), next = nextEpisode(), bits = [];
+    if (st.current) bits.push("🔥 " + plural(st.current, "day") + (st.current > 1 ? " in a row" : ""));
+    bits.push(next ? "Next: " + (SHIPPUDEN ? "Shippūden " : "") + "Ep " + next.number : "All caught up!");
+    $("splash-greet").textContent = bits.join(" · ");
     var elapsed = Date.now() - (window.NF_SPLASH_START || Date.now());
     var t1 = setTimeout(finishSplash, Math.max(0, SPLASH_MS - elapsed));
     var t2 = setTimeout(function () { el.remove(); }, Math.max(0, SPLASH_MS + 550 - elapsed));

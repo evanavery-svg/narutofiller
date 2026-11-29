@@ -748,6 +748,42 @@ const collapse = (nums) => {
       await pg.click("#deck-watch");
       check("animations: the last canon episode of Shippūden blazes a chakra cloak", await waitFor(() => pg.evaluate(() => { const f = document.getElementById("finale"); return f.matches(":popover-open") && !!f.querySelector(".finale-cloak"); }), 2000));
       await c.close();
+      // Sasuke's Sharingan follows the story: the startup eye's stage, and the awakening when you reach it
+      const stageWith = async (setup) => { const f = await fresh(setup); const v = await f.pg.getAttribute("html", "data-sasuke"); await f.c.close(); return v; };
+      const upTo = (k) => JSON.stringify(Array.from({ length: k }, (_, i) => i + 1));
+      check("startup: Sasuke's eye is dormant before episode 16, then gets one, two and three tomoe at 16, 30 and 133",
+        (await stageWith(``)) === "0" && (await stageWith(`localStorage.setItem("naruto-filler:watched:v1", '${upTo(16)}');`)) === "1" &&
+        (await stageWith(`localStorage.setItem("naruto-filler:skipped:v1", '[30]');`)) === "2" && (await stageWith(`localStorage.setItem("naruto-filler:watched:v1", '[133]');`)) === "3");
+      check("startup: Shippūden starts at three tomoe, and episode 141 brings Sasuke's Mangekyō",
+        (await stageWith(`localStorage.setItem("naruto-filler:shippuden:watched:v1", '[1]');`)) === "3" && (await stageWith(`localStorage.setItem("naruto-filler:shippuden:watched:v1", '[141]');`)) === "4");
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", '${upTo(15)}');`));
+      await pg.click("#deck-watch");
+      check("startup: marking episode 16 plays Sasuke's Sharingan awakening", await waitFor(() => pg.evaluate(() => { const a = document.getElementById("awaken"); return a.matches(":popover-open") && a.textContent.includes("Sasuke's Sharingan awakens!"); }), 2000) &&
+        (await pg.getAttribute("html", "data-sasuke")) === "1");
+      check("startup: the new tomoe spins in", await waitFor(() => pg.evaluate(() => { const e = document.querySelector("#awaken .awaken-eye"); return e.dataset.stage === "1" && e.classList.contains("up"); }), 2000));
+      await pg.click("#awaken");
+      check("startup: tapping the awakening skips it", await waitFor(() => pg.evaluate(() => document.getElementById("awaken").hidden), 1000));
+      await c.close();
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:show:v1", "shippuden"); localStorage.setItem("naruto-filler:shippuden:watched:v1", JSON.stringify(a.filter((n) => n <= 140)));`, canonS));
+      await pg.click("#deck-watch");
+      check("startup: Shippūden episode 141 awakens Sasuke's Mangekyō", await waitFor(() => pg.evaluate(() => document.getElementById("awaken").textContent.includes("Sasuke's Mangekyō Sharingan")), 2000) && (await pg.getAttribute("html", "data-sasuke")) === "4");
+      await c.close();
+      // every third launch is the Summoning Jutsu, with a line about what's next under it
+      {
+        const sc = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+        await sc.addInitScript(() => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("naruto-filler:profile:v1", JSON.stringify({ id: "summonsummon", name: "S", asked: true })); localStorage.setItem("naruto-filler:launches:v1", "2"); localStorage.setItem("naruto-filler:watched:v1", "[1,2,3]"); });
+        const sp = await sc.newPage();
+        await sp.goto(BASE);
+        check("startup: every third launch is the Summoning Jutsu's hand signs instead of the Sharingan", (await sp.getAttribute("html", "data-splash")) === "summon" && await sp.isVisible("#splash .summon") && !(await sp.isVisible("#splash .sharingan")) &&
+          (await sp.textContent("#splash .signs")).includes("Boar") && !!(await sp.getAttribute("html", "data-summon")));
+        check("startup: under it, what's next", (await sp.textContent("#splash-greet")) === "Next: Ep 4");
+        await waitFor(async () => (await sp.locator("#splash").count()) === 0, 4000);
+        await sp.evaluate(() => sessionStorage.removeItem("naruto-filler:splashed"));
+        await sp.reload();
+        check("startup: the next launch is the Sharingan again", (await sp.getAttribute("html", "data-splash")) === "sharingan" && await sp.isVisible("#splash .sharingan"));
+        await sc.close();
+      }
+
       // the Sharingan theme: a Mangekyō spins out of the swatch, a big Sharingan turns in the corner, and Skip is Kamui
       ({ c, pg } = await fresh(`window.NF_NO_CELEBRATION = true;`));
       await pg.click("#menu-open"); await pg.click("#menu-theme");

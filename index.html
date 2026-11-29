@@ -40,6 +40,26 @@
         sessionStorage.setItem("naruto-filler:splashed", "1");
       } catch (e) { /* storage unavailable: just play it */ }
       if (skip) document.documentElement.classList.add("no-splash");
+      // Sasuke's Sharingan where you are in the story (the furthest episode you've watched or skipped):
+      // dormant, one tomoe (Naruto ep 16), two (ep 30), three (ep 133), his Mangekyō (Shippūden ep 141)
+      try {
+        var furthest = function (keys) {
+          var m = 0;
+          keys.forEach(function (k) { (JSON.parse(localStorage.getItem(k) || "[]") || []).forEach(function (n) { if (n > m) m = n; }); });
+          return m;
+        };
+        var na = furthest(["naruto-filler:watched:v1", "naruto-filler:skipped:v1"]);
+        var sh = furthest(["naruto-filler:shippuden:watched:v1", "naruto-filler:shippuden:skipped:v1"]);
+        var stage = sh >= 141 ? 4 : sh > 0 || na >= 133 ? 3 : na >= 30 ? 2 : na >= 16 ? 1 : 0;
+        document.documentElement.setAttribute("data-sasuke", String(stage));
+        // Every third launch opens with the summoning hand signs; the Sharingan is the main one
+        if (!skip) {
+          var launches = (parseInt(localStorage.getItem("naruto-filler:launches:v1"), 10) || 0) + 1;
+          localStorage.setItem("naruto-filler:launches:v1", String(launches));
+          document.documentElement.setAttribute("data-splash", launches % 3 === 0 ? "summon" : "sharingan");
+          document.documentElement.setAttribute("data-summon", ["toad", "slug", "snake"][Math.floor(launches / 3) % 3]);
+        }
+      } catch (e) { document.documentElement.setAttribute("data-sasuke", "3"); }
       // Which show (Naruto or Shippūden) and theme, before the first paint (no flash of the wrong colours)
       try {
         if (localStorage.getItem("naruto-filler:show:v1") === "shippuden") document.documentElement.setAttribute("data-show", "shippuden");
@@ -64,15 +84,31 @@
         </radialGradient>
       </defs>
       <circle cx="100" cy="100" r="92" fill="url(#sharingan-red)" stroke="#140305" stroke-width="9"/>
-      <circle cx="100" cy="100" r="50" fill="none" stroke="#3a0509" stroke-width="2.5" opacity="0.7"/>
+      <circle class="sharingan-ring" cx="100" cy="100" r="50" fill="none" stroke="#3a0509" stroke-width="2.5" opacity="0.7"/>
       <g class="sharingan-tomoe" fill="#0c0406">
-          <g transform="rotate(0 100 100)"><g><circle cx="100" cy="50" r="12.5"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/></g></g>
-          <g transform="rotate(120 100 100)"><g><circle cx="100" cy="50" r="12.5"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/></g></g>
-          <g transform="rotate(240 100 100)"><g><circle cx="100" cy="50" r="12.5"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/></g></g>
+          <g class="tm tm1" transform="rotate(0 100 100)"><g><circle cx="100" cy="50" r="12.5"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/></g></g>
+          <g class="tm tm2" transform="rotate(120 100 100)"><g><circle cx="100" cy="50" r="12.5"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/></g></g>
+          <g class="tm tm3" transform="rotate(240 100 100)"><g><circle cx="100" cy="50" r="12.5"/><path d="M95.6 37.7 Q125.8 36.0 141.0 57.6 Q122.4 49.8 109.2 60.1 Z"/></g></g>
+      </g>
+      <!-- Sasuke's Mangekyō: three curved blades inside a ring -->
+      <g class="sasuke-ms" fill="#0c0406">
+        <circle cx="100" cy="100" r="60" fill="none" stroke="#0c0406" stroke-width="7"/>
+        <path d="M100 100 C122 80 124 52 100 36 C106 58 92 80 100 100 Z"/>
+        <path transform="rotate(120 100 100)" d="M100 100 C122 80 124 52 100 36 C106 58 92 80 100 100 Z"/>
+        <path transform="rotate(240 100 100)" d="M100 100 C122 80 124 52 100 36 C106 58 92 80 100 100 Z"/>
       </g>
       <circle class="sharingan-pupil" cx="100" cy="100" r="17" fill="#0c0406"/>
       <ellipse cx="70" cy="62" rx="20" ry="11" fill="#fff" opacity="0.16" transform="rotate(-35 70 62)"/>
     </svg>
+    <!-- Every third launch: the hand signs for the Summoning Jutsu, then a puff of smoke -->
+    <div class="summon">
+      <svg class="summon-seal" viewBox="0 0 200 200" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="100" cy="100" r="62" stroke-width="5"/><circle cx="100" cy="100" r="40" stroke-width="2.5"/><path stroke-width="4" d="M100 4v34M100 162v34M4 100h34M162 100h34M32 32l24 24M144 144l24 24M168 32l-24 24M56 144l-24 24M70 12l10 28M130 188l-10-28M12 130l28-10M188 70l-28 10"/></g></svg>
+      <div class="signs"><span><b>亥</b>Boar</span><span><b>戌</b>Dog</span><span><b>酉</b>Bird</span><span><b>申</b>Monkey</span><span><b>未</b>Ram</span></div>
+      <div class="summon-cloud"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <span class="summoned"></span>
+      <span class="summon-name">Summoning Jutsu!</span>
+    </div>
+    <p id="splash-greet" class="splash-greet"></p>
   </div>
 
   <a class="skip-link" href="#main">Skip to content</a>
@@ -197,6 +233,7 @@
   <div id="timeskip" class="timeskip" hidden aria-hidden="true"><span class="timeskip-line"></span><span class="timeskip-text">Two and a half years later…</span></div>
   <div id="finale" class="finale" popover="manual" hidden aria-hidden="true"></div>
   <div id="tsukuyomi" class="tsukuyomi" popover="manual" hidden aria-hidden="true"></div>
+  <div id="awaken" class="awaken" popover="manual" hidden aria-hidden="true"></div>
   <button type="button" id="badge-pop" class="badge-pop" popover="manual" hidden><span id="badge-pop-icon" class="badge-pop-icon" aria-hidden="true"></span><span id="badge-pop-text"></span></button>
 
   <!-- ===== More menu ===== -->
