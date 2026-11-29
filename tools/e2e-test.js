@@ -137,7 +137,10 @@ const collapse = (nums) => {
     const openMenu = async () => { if (!(await isOpen("menu-sheet"))) await page.click("#menu-open"); };
     const closeSheets = () => page.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
     const closeSheetsOn = (pg) => pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
-    const menuSwitch = async (id) => { await openMenu(); await page.click("#" + id); await closeSheets(); };
+    const menuSwitch = async (id) => {
+      await openMenu(); await page.click("#" + id); await closeSheets();
+      if (id === "spoiler-shield") await waitFor(() => page.evaluate(() => !document.body.classList.contains("shield-wave")), 3000); // let the blur wash finish
+    };
     const openGuide = async () => { await openMenu(); await page.click("#menu-guide"); };
     const expandAllArcs = () => page.evaluate(() => document.querySelectorAll('.arc-head[aria-expanded="false"]').forEach((b) => b.click()));
     const resetArcChoices = async () => {
@@ -484,7 +487,12 @@ const collapse = (nums) => {
     await page.emulateMedia({ reducedMotion: "no-preference" });
 
     // Spoiler shield
-    await menuSwitch("spoiler-shield");
+    await openMenu();
+    await page.click("#spoiler-shield");
+    check("animations: turning the shield on spins a Sharingan in beside the switch", await page.evaluate(() => document.getElementById("shield-eye").classList.contains("spin-in")));
+    await closeSheets();
+    check("animations: closing the menu washes the blur down the list", await page.evaluate(() => document.body.classList.contains("shield-wave") && document.body.classList.contains("shield")));
+    await waitFor(() => page.evaluate(() => !document.body.classList.contains("shield-wave")), 3000);
     const blurOf = (sel) => page.$eval(sel, (el) => getComputedStyle(el).filter);
     const firstUnwatched = await page.evaluate(() => Number(document.querySelector(".episode:not(.is-watched)").id.slice(3)));
     check("shield: unwatched titles are blurred", (await blurOf(`#ep-${firstUnwatched} .ep-title`)).includes("blur"));
@@ -687,10 +695,53 @@ const collapse = (nums) => {
       check("celebrate: Mark Several doesn't celebrate", !(await p.evaluate(() => document.getElementById("celebrate-sheet").open)));
       await p.check("#ep-19 input");
       check("celebrate: finishing Land of Waves celebrates", await p.evaluate(() => document.getElementById("celebrate-sheet").open) && (await p.textContent("#celebrate-title")) === "Land of Waves complete!");
+      check("animations: the 完 seal stamps onto the finished arc", await p.evaluate(() => document.getElementById("arc-0").classList.contains("seal-in") && getComputedStyle(document.querySelector("#arc-0 .arc-seal")).display !== "none" && getComputedStyle(document.querySelector("#arc-1 .arc-seal")).display === "none"));
       check("celebrate: says what's next", (await p.textContent("#celebrate-text")).includes("Next up: Chūnin Exams"), await p.textContent("#celebrate-text"));
       await p.click("#celebrate-ok");
       check("celebrate: Nice! closes it", !(await p.evaluate(() => document.getElementById("celebrate-sheet").open)));
       await ctx.close();
+    }
+
+    // Milestones: the streak flame levels up, a Rasengan at a quarter of canon, the finale at all of it
+    {
+      const canonN = E.filter((e) => e.type !== "filler").map((e) => e.number), canonS = S.filter((e) => e.type !== "filler").map((e) => e.number);
+      const fresh = async (setup, arg, opts = {}) => {
+        const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", ...opts });
+        await c.addInitScript(noSplash);
+        await c.addInitScript(([fn, a]) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("naruto-filler:profile:v1", JSON.stringify({ id: "milestonesxx", name: "M", asked: true })); new Function("a", fn)(a); }, [setup, arg]);
+        const pg = await c.newPage();
+        await pg.goto(BASE);
+        return { c, pg };
+      };
+      // 29 days in a row up to yesterday: a blue flame; today makes 30, Amaterasu's black flame
+      let { c, pg } = await fresh(`const x = new Date(), w = [], t = {}; for (let d = 1; d <= 29; d++) { w.push(d); t[d] = new Date(x.getFullYear(), x.getMonth(), x.getDate() - d, 12).getTime(); }
+        localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(w)); localStorage.setItem("naruto-filler:changed:v1", JSON.stringify(t)); window.NF_NO_CELEBRATION = true;`);
+      check("animations: a 29-day streak has the blue flame", (await pg.getAttribute("#streak-chip", "data-level")) === "1" && (await pg.textContent("#streak-count")) === "29");
+      await pg.click("#deck-watch");
+      check("animations: day 30 levels up to Amaterasu's black flame", await waitFor(async () => (await pg.getAttribute("#streak-chip", "data-level")) === "2" && pg.evaluate(() => document.getElementById("streak-chip").classList.contains("level-up")), 2000) && (await pg.getAttribute("#streak-chip", "aria-label")).includes("black flame"));
+      await c.close();
+      // 32 of 130 canon, then one more: a quarter
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(a.slice(0, 32))); window.NF_NO_CELEBRATION = true;`, canonN));
+      await pg.click("#deck-watch");
+      check("animations: reaching a quarter of canon charges a Rasengan on the bar", await waitFor(async () => (await pg.locator("#fx-layer .rasengan").count()) === 1, 2000) && (await pg.textContent("#fx-layer .milestone-label")) === "25% of canon!");
+      check("animations: the Rasengan cleans itself up", await waitFor(async () => (await pg.locator("#fx-layer .rasengan, #fx-layer .milestone-label").count()) === 0, 4000));
+      await c.close();
+      // every canon episode but one: the finale (Naruto's hat, Shippūden's chakra cloak)
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(a.slice(0, -1)));`, canonN));
+      await pg.click("#deck-watch");
+      check("animations: the last canon episode of Naruto drops the Hokage's hat", await waitFor(() => pg.evaluate(() => { const f = document.getElementById("finale"); return f.matches(":popover-open") && !!f.querySelector(".finale-hat"); }), 2000) && (await pg.textContent("#finale")).includes("Hokage"));
+      check("animations: the finale is on top of the celebration", await pg.evaluate(() => document.getElementById("celebrate-sheet").open));
+      check("animations: the finale goes away by itself", await waitFor(() => pg.evaluate(() => document.getElementById("finale").hidden), 5000));
+      await c.close();
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:show:v1", "shippuden"); localStorage.setItem("naruto-filler:shippuden:watched:v1", JSON.stringify(a.slice(0, -1)));`, canonS));
+      await pg.click("#deck-watch");
+      check("animations: the last canon episode of Shippūden blazes a chakra cloak", await waitFor(() => pg.evaluate(() => { const f = document.getElementById("finale"); return f.matches(":popover-open") && !!f.querySelector(".finale-cloak"); }), 2000));
+      await c.close();
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(a.slice(0, -1)));`, canonN, { reducedMotion: "reduce" }));
+      await pg.click("#deck-watch");
+      await pg.waitForTimeout(500);
+      check("animations: with Reduce Motion there's no finale overlay", await pg.evaluate(() => document.getElementById("finale").hidden));
+      await c.close();
     }
 
     // Naruto Shippūden: a switcher between the two shows, each with its own progress
@@ -711,7 +762,10 @@ const collapse = (nums) => {
       await p.waitForSelector("#ep-500", { state: "attached" });
       check("shippuden: switching loads Shippūden's 500 episodes", (await p.locator(".episode").count()) === 500 && (await p.getAttribute("html", "data-show")) === "shippuden" &&
         (await p.getAttribute('#show-switch [data-series="shippuden"]', "aria-checked")) === "true");
-      check("shippuden: it slides in from the right", await p.evaluate(() => document.documentElement.classList.contains("show-arrive") && document.documentElement.classList.contains("from-right")));
+      check("shippuden: it arrives (from the right-hand tab)", await p.evaluate(() => document.documentElement.classList.contains("show-arrive") && document.documentElement.classList.contains("from-right")));
+      check("animations: the first trip to Shippūden says 'Two and a half years later…'", await waitFor(() => p.isVisible("#timeskip"), 2000) && (await p.textContent("#timeskip")).includes("Two and a half years later"));
+      await p.click("#timeskip");
+      check("animations: tapping the time-skip card skips it", await waitFor(() => p.isHidden("#timeskip"), 1000));
       check("shippuden: its own progress (nothing watched yet)", (await p.textContent("#progress-all-text")) === "0 of 500 total" &&
         (await p.textContent("#progress-canon-text")) === "0 of " + S.filter((e) => e.type !== "filler").length);
       check("shippuden: the up-next card is episode 1 with its description", (await p.textContent("#deck-title")) === S[0].title && (await p.textContent("#deck-desc")) === S[0].desc);
@@ -748,7 +802,8 @@ const collapse = (nums) => {
       await p.focus('#show-switch [data-series="shippuden"]');
       await Promise.all([p.waitForNavigation(), p.keyboard.press("ArrowLeft")]);
       await p.waitForSelector("#ep-220", { state: "attached" });
-      check("shippuden: back to Naruto (with the arrow keys), sliding in from the left", (await p.locator(".episode").count()) === 220 &&
+      check("animations: switching shows again is a puff of smoke, without the time-skip card", await waitFor(async () => (await p.locator("#fx-layer .puff").count()) > 5, 2000) && await p.isHidden("#timeskip"));
+      check("shippuden: back to Naruto (with the arrow keys), arriving from the left", (await p.locator(".episode").count()) === 220 &&
         await p.evaluate(() => document.documentElement.classList.contains("from-left")) && (await p.getAttribute("html", "data-show")) === "naruto");
       check("shippuden: Naruto's progress is untouched", (await p.textContent("#progress-all-text")) === "1 of 220 total");
       check("shippuden: the calendar lists today's Shippūden episode too", await (async () => {

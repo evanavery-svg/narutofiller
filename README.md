@@ -56,6 +56,13 @@ To keep things simple, the site sorts episodes into just two categories:
   - **Kunai:** tapping the up-next card scrolls to that episode, and a kunai flies in from the edge and sticks into its row with a few sparks.
   - **Shadow clones:** after **Mark Several**, puffs of smoke pop along the part of the progress bar that just filled, and any rows on screen tick in a wave, each in its own little puff.
   - **Descriptions:** when a new card comes up, its description fades in a word at a time.
+  - **Two and a half years later…** The first time you switch to Shippūden, a title card fades in like the show's time skip (tap to skip it). After that, switching shows is a puff of smoke, like a summoning: the current show vanishes into it and the other appears out of one.
+  - **Streak flame levels:** the 🔥 chip is orange at first, turns blue at a 7-day streak and becomes Amaterasu's black flame with a purple glow at 30. Crossing a level flares the flame and bursts a ring.
+  - **Rasengan milestones:** reaching a quarter, half or three quarters of canon (one episode at a time) charges a spinning Rasengan at that point on the progress bar. It bursts into wind lines, with a "25% of canon!" label.
+  - **完 on finished arcs:** finishing an arc stamps a red 完 ("complete") seal onto its header with a bit of ink spatter. It stays there faintly, next to "Done".
+  - **Toad messenger:** on a shared list, when someone watches an episode while you have the app open, a toad hops in with a scroll ("Ana watched Ep 12") and hops off again.
+  - **Sharingan spoiler shield:** turning the shield on spins a Sharingan in beside the switch (turning it off spins it away). When the menu closes, the blur washes down the up-next card and the list, one title after another.
+  - **Finale:** watching the last canon episode of Naruto drops the Hokage's hat onto the screen. For Shippūden, a blazing orange chakra cloak flickers around the edges. Both appear on top of the celebration and go away by themselves.
 - **Up-next card.** A big card shows the next episode to watch: its arc, number, title and a short description, colored **green for canon** and **red for filler**. Two more cards peek out behind it, like a deck.
   - **Watched** flips the card away to the right and brings up the next one.
   - **Skip** flips it away to the left and marks the episode as *skipped*. It won't come back, and it isn't counted as watched.
@@ -432,6 +439,12 @@ OK: 220 episodes, numbered 1–220, no gaps or duplicates.
   - a new card's description fades in word by word, with exactly the same text (and appears whole with Reduce Motion)
   - **Mark Several** puts shadow-clone smoke along the progress bar
   - revealing a hidden title shows the 解 seal on the card and in the details, the blur melts away, and focus stays in the sheet
+  - turning the shield on spins the Sharingan in, and closing the menu washes the blur down the list
+  - finishing Land of Waves stamps the 完 seal on its header (and only on that arc)
+  - the first switch to Shippūden shows "Two and a half years later…", which a tap skips; switching again is a puff of smoke without it
+  - a 29-day streak has the blue flame, and day 30 levels up to the black flame
+  - a quarter of canon charges a Rasengan with a "25% of canon!" label, which cleans itself up
+  - the last canon episode drops the Hokage's hat (Naruto) or blazes a chakra cloak (Shippūden), on top of the celebration, and it goes away by itself; with Reduce Motion there's none
 - **Swipe to close** (a simulated touch screen): the sheet follows a drag, a short slow drag springs back, a long drag or a quick flick closes it, and a drag on a scrolled-down sheet scrolls instead.
 - **Your name:**
   - the first launch asks for it, and **Not Now** isn't asked again
@@ -542,7 +555,7 @@ It checks:
   - ratings and favorites stay per person, and each sees the other's on the episode details
   - a name change reaches the other device
   - reactions and notes reach the other device (in the list and the details), the spoiler shield blurs a note on an episode you haven't seen, and the calendar shows everyone's streaks
-  - **Shippūden on the same list:** each device switches to Shippūden and starts with nothing watched there; what Ana watches reaches Ben; her Shippūden progress, ratings and reactions are saved in their own fields (`sp`, `sh`) while her Naruto ones stay exactly as they were; back on Naruto both lists are unchanged and Naruto's episode 5 doesn't show her Shippūden reaction; and the calendar shows her Shippūden episodes
+  - **Shippūden on the same list:** each device switches to Shippūden and starts with nothing watched there; what Ana watches reaches Ben; her Shippūden progress, ratings and reactions are saved in their own fields (`sp`, `sh`) while her Naruto ones stay exactly as they were; back on Naruto both lists are unchanged and Naruto's episode 5 doesn't show her Shippūden reaction; and the calendar shows her Shippūden episodes; a toad hops in with "Ana watched Ep 5" for Ben, and Ana gets no toad for her own episode
 - **Race and the shared card:**
   - the race shows on both devices and says who's ahead
   - **With Ana** skips what Ana has seen, says what you still need on your own, and **Watched** (and **Undo**) reach Ana
@@ -554,7 +567,7 @@ It checks:
 - **Leave:** stopping sharing, and staying left after a reload.
 - **Security rules:** listing rooms, malformed codes, unexpected fields, deletes, and other collections are all refused.
 
-The last runs passed all 353 checks in `e2e-test.js` and all 86 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
+The last runs passed all 368 checks in `e2e-test.js` and all 88 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
 
 ## Legal
 

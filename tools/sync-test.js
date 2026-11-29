@@ -336,6 +336,8 @@ async function waitFor(fn, timeout = 8000) {
       check("shippuden: on the shared list, nothing watched in Shippūden yet", (await watchedOf(A.page)).length === 0 && (await watchedOf(B.page)).length === 0);
       await tick(A.page, 5);
       check("shippuden: Ben sees what Ana watched in Shippūden", (await waitFor(async () => (await B.page.textContent("#partner-text")).startsWith("Ana watched Ep 5"), 10000)) === true, await B.page.textContent("#partner-text"));
+      check("animations: a toad hops in with Ana's news for Ben", (await waitFor(async () => (await B.page.locator("#fx-layer .toad-msg").count()) > 0 && (await B.page.textContent("#fx-layer .toad-msg")).includes("Ana watched Ep 5"), 6000)) === true);
+      check("animations: no toad for your own episode", (await A.page.locator("#fx-layer .toad-msg").count()) === 0);
       await A.page.click("#ep-5 .ep-info");
       await A.page.click('#ep-sheet-stars .star[data-v="4"]');
       await A.page.click('#ep-sheet-reactions [data-e="🔥"]');

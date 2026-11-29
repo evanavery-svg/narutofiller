@@ -483,6 +483,11 @@
       progress.className = "arc-progress";
       head.appendChild(dot);
       head.appendChild(text);
+      var seal = document.createElement("span"); // 完 ("complete"), stamped on when the arc is finished
+      seal.className = "arc-seal";
+      seal.setAttribute("aria-hidden", "true");
+      seal.textContent = "完";
+      head.appendChild(seal);
       head.appendChild(progress);
       head.insertAdjacentHTML("beforeend", CHEVRON_SVG);
       head.addEventListener("click", function () { setArcOpen(a, !isArcOpen(a)); });
@@ -802,6 +807,161 @@
       }, 260 + i * 70);
     })(i);
   }
+  /** An arc just finished: the 完 seal stamps onto its header with a little ink spatter. */
+  function stampSeal(a) {
+    if (reduceMotion() || !a.head) return;
+    replay(a.el, "seal-in");
+    setTimeout(function () { a.el.classList.remove("seal-in"); }, 1400);
+    var seal = a.head.querySelector(".arc-seal");
+    setTimeout(function () {
+      var r = seal.getBoundingClientRect();
+      if (!r.width || r.bottom < 0 || r.top > window.innerHeight) return;
+      var host = fxHost(seal);
+      for (var i = 0; i < 7; i++) {
+        var dot = document.createElement("span");
+        dot.className = "ink";
+        var size = 3 + Math.random() * 5, ang = Math.random() * Math.PI * 2, d = 16 + Math.random() * 18;
+        placeAt(host, dot, r.left + r.width / 2, r.top + r.height / 2, size, size);
+        fxDone(dot.animate([{ transform: "translate(0, 0) scale(0.4)", opacity: 0.9 },
+          { transform: "translate(" + (Math.cos(ang) * d).toFixed(1) + "px, " + (Math.sin(ang) * d).toFixed(1) + "px) scale(1)", opacity: 0.85, offset: 0.4 },
+          { transform: "translate(" + (Math.cos(ang) * d * 1.1).toFixed(1) + "px, " + (Math.sin(ang) * d * 1.1).toFixed(1) + "px) scale(1)", opacity: 0 }],
+          { duration: 700 + Math.random() * 300, easing: "ease-out", fill: "both" }), dot);
+      }
+    }, 260); // when the seal lands
+  }
+  /** A quarter, half or three quarters of canon: a Rasengan charges at the end of the bar and bursts. */
+  function rasenganMilestone(m) {
+    if (reduceMotion() || !document.body.animate) return;
+    var bar = $("progress-canon-bar"), track = bar.parentNode.getBoundingClientRect();
+    if (track.bottom < 0 || track.top > window.innerHeight) return;
+    var host = fxHost(null), x = track.left + track.width * m, y = track.top + track.height / 2;
+    var ball = document.createElement("span");
+    ball.className = "rasengan";
+    placeAt(host, ball, x, y, 44, 44);
+    fxDone(ball.animate([
+      { transform: "scale(0.1) rotate(0deg)", opacity: 0 },
+      { transform: "scale(1) rotate(360deg)", opacity: 1, offset: 0.4 },
+      { transform: "scale(1.08) rotate(620deg)", opacity: 1, offset: 0.72 },
+      { transform: "scale(1.9) rotate(760deg)", opacity: 0 }
+    ], { duration: 1300, easing: "cubic-bezier(.3, .7, .4, 1)", fill: "both" }), ball);
+    setTimeout(function () { // the burst: wind lines fly out
+      for (var i = 0; i < 12; i++) {
+        var line = document.createElement("span");
+        line.className = "wind";
+        var ang = (i / 12) * 360 + Math.random() * 14;
+        placeAt(host, line, x, y, 22, 3);
+        fxDone(line.animate([
+          { transform: "rotate(" + ang + "deg) translateX(10px) scaleX(0.3)", opacity: 1 },
+          { transform: "rotate(" + ang + "deg) translateX(" + (46 + Math.random() * 26) + "px) scaleX(1)", opacity: 0 }
+        ], { duration: 520, easing: "ease-out", fill: "both" }), line);
+      }
+      buzz(14);
+    }, 900);
+    var label = document.createElement("span");
+    label.className = "milestone-label";
+    label.textContent = Math.round(m * 100) + "% of canon!";
+    placeAt(host, label, Math.min(Math.max(x, 70), window.innerWidth - 70), y + 30, 130, 24);
+    fxDone(label.animate([
+      { transform: "translateY(6px) scale(0.8)", opacity: 0 },
+      { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.2 },
+      { transform: "translateY(0) scale(1)", opacity: 1, offset: 0.8 },
+      { transform: "translateY(-8px) scale(1)", opacity: 0 }
+    ], { duration: 2000, easing: "ease-out", fill: "both" }), label);
+  }
+  /** Every canon episode: Naruto gets the Hokage's hat, Shippūden a blazing chakra cloak. */
+  function finale() {
+    if (window.NF_NO_CELEBRATION || reduceMotion()) return;
+    var el = $("finale");
+    el.textContent = "";
+    el.className = "finale " + (SHIPPUDEN ? "cloak" : "hat");
+    if (SHIPPUDEN) {
+      el.innerHTML = '<span class="finale-cloak"></span>';
+    } else {
+      el.innerHTML = '<svg class="finale-hat" viewBox="0 0 200 130" aria-hidden="true">' +
+        '<ellipse cx="100" cy="104" rx="96" ry="20" fill="#f4f1ea" stroke="#cfc8b8" stroke-width="2"/>' +
+        '<path d="M28 100 Q100 -6 172 100 Z" fill="#fbf9f4" stroke="#cfc8b8" stroke-width="2"/>' +
+        '<path d="M68 44 Q100 4 132 44 Q100 36 68 44 Z" fill="#c8221d"/>' +
+        '<text x="100" y="86" text-anchor="middle" font-size="40" font-weight="700" fill="#c8221d" font-family="Hiragino Mincho ProN, Yu Mincho, Noto Serif CJK JP, serif">火</text></svg>';
+    }
+    var caption = document.createElement("span");
+    caption.className = "finale-caption";
+    caption.textContent = SHIPPUDEN ? "Every canon episode of Shippūden!" : "Every canon episode. Hokage!";
+    el.appendChild(caption);
+    el.hidden = false;
+    if (el.showPopover) { try { if (!el.matches(":popover-open")) el.showPopover(); } catch (e) { /* top layer not supported */ } }
+    replay(el, "play");
+    buzz([20, 60, 20, 60, 40]);
+    clearTimeout(finale.timer);
+    finale.timer = setTimeout(function () {
+      if (el.hidePopover) { try { el.hidePopover(); } catch (e) { /* already hidden */ } }
+      el.hidden = true;
+      el.classList.remove("play");
+    }, 3600);
+  }
+  /** Turning the spoiler shield on or off: the Sharingan spins. The blur washes down the list
+   *  once the menu closes, where you can see it. */
+  function shieldWave(on) {
+    if (reduceMotion()) return;
+    replay($("shield-eye"), on ? "spin-in" : "spin-out");
+    shieldWave.pending = on;
+  }
+  function shieldWaveOnClose() {
+    var on = shieldWave.pending;
+    shieldWave.pending = null;
+    if (on == null || reduceMotion()) return;
+    var body = document.body, card = $("deck-card"), i = 0, vh = window.innerHeight;
+    document.querySelectorAll(".deck-arc, .deck-title, .deck-desc, .episode .ep-title, .arc-name").forEach(function (el) {
+      var r = el.getBoundingClientRect();
+      el.style.setProperty("--wave", r.bottom > 0 && r.top < vh ? 180 + Math.min(i++, 30) * 30 + "ms" : "0ms");
+    });
+    var cardClasses = ["is-hidden-title", "is-hidden-arc"].filter(function (c) { return card.classList.contains(c); });
+    body.classList.toggle("shield", !on); // as it looked before, then wash over to the new look
+    if (on) cardClasses.forEach(function (c) { card.classList.remove(c); });
+    void body.offsetWidth;
+    body.classList.add("shield-wave");
+    body.classList.toggle("shield", on);
+    cardClasses.forEach(function (c) { card.classList.add(c); });
+    clearTimeout(shieldWave.timer);
+    shieldWave.timer = setTimeout(function () { body.classList.remove("shield-wave"); }, 1800);
+  }
+  /** A toad hops in with a scroll: someone on your shared list just watched an episode. */
+  function toadMessage(text) {
+    if (document.visibilityState === "hidden") return;
+    var host = fxHost(null), toad = document.createElement("span");
+    toad.className = "toad-msg";
+    toad.innerHTML = '<span class="toad">🐸</span><span class="toad-scroll"></span>';
+    toad.querySelector(".toad-scroll").textContent = text;
+    host.appendChild(toad);
+    if (reduceMotion() || !toad.animate) { setTimeout(function () { toad.remove(); }, 3500); return; }
+    var w = window.innerWidth, tw = toad.offsetWidth, mid = (w - tw) / 2;
+    var at = function (x, y, offset) { return { transform: "translate(" + Math.round(x) + "px, " + y + "px)", offset: offset }; };
+    fxDone(toad.animate([ // hops in from the right, waits, hops off to the left
+      at(w + 10, 0, 0), at(w * 0.8, -26, 0.06), at(w * 0.66, 0, 0.12), at((w * 0.66 + mid) / 2, -22, 0.18), at(mid, 0, 0.24),
+      at(mid, 0, 0.74), at(mid - w * 0.22, -24, 0.82), at(-tw - 20, 0, 0.94), at(-tw - 40, 0, 1)
+    ], { duration: 4200, easing: "ease-in-out", fill: "both" }), toad);
+    buzz(8);
+  }
+  /** The first trip to Shippūden: "Two and a half years later…", like the show. */
+  var TIMESKIP_KEY = "naruto-filler:timeskip:v1";
+  function timeSkip() {
+    var el = $("timeskip");
+    if (!el || reduceMotion()) return false;
+    try { if (window.localStorage.getItem(TIMESKIP_KEY)) return false; window.localStorage.setItem(TIMESKIP_KEY, "1"); } catch (e) { return false; }
+    el.hidden = false;
+    replay(el, "play");
+    var done = function () { el.hidden = true; el.classList.remove("play"); };
+    el.addEventListener("click", done, { once: true });
+    setTimeout(done, 2900);
+    return true;
+  }
+  /** Switching shows: a puff of smoke, like a summoning. */
+  function summonPuff() {
+    if (reduceMotion()) return;
+    var x = window.innerWidth / 2, y = Math.min(window.innerHeight * 0.42, 380);
+    var darkMode = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+    smokePuff(null, x, y, { count: 18, size: 120, spread: Math.min(190, window.innerWidth / 2), dark: !darkMode }); // gray smoke on a light page
+  }
+
   /** The up-next description fades in a word at a time. Its text stays the same. */
   function wordsIn(el) {
     if (reduceMotion()) return;
@@ -917,8 +1077,14 @@
   function doneArcs() { return arcs.filter(arcDone); }
   /** Runs a single-episode change; celebrates any arc it finishes. */
   function withCelebration(fn) {
-    var before = doneArcs(), rankBefore = myRank();
+    var before = doneArcs(), rankBefore = myRank(), canonBefore = myCanon();
     fn();
+    var canonNow = myCanon(), all = canonEpisodes.length;
+    if (canonNow === all && canonBefore < all) setTimeout(finale, 60); // after any celebration sheet, so it's on top
+    else {
+      var crossed = [0.75, 0.5, 0.25].filter(function (m) { return canonBefore < m * all && canonNow >= m * all; })[0];
+      if (crossed) rasenganMilestone(crossed);
+    }
     var fresh = doneArcs().filter(function (a) { return before.indexOf(a) === -1 && a.numbers.some(function (n) { return watched.has(n); }); });
     var rank = myRank(), up = rank > rankBefore ? rank : -1;
     if (fresh.length) celebrate(fresh[fresh.length - 1], up);
@@ -932,7 +1098,10 @@
       // A filler arc you're skipping (nothing watched, nothing to watch) says "Skip", not "Done"
       var skipIt = done && !w && !a.numbers.every(function (n) { return skipped.has(n); });
       a.progress.textContent = skipIt ? "Skip" : done ? "Done" : w + "/" + a.numbers.length;
-      a.el.classList.toggle("is-done", done && !skipIt);
+      var finished = done && !skipIt;
+      if (finished && a.wasDone === false) stampSeal(a); // just finished (not on startup)
+      a.wasDone = finished;
+      a.el.classList.toggle("is-done", finished);
       a.el.classList.toggle("unstarted", !arcStarted(a)); // spoiler shield blurs its name
       var rated = a.numbers.filter(function (n) { return ratings[n]; });
       var avg = rated.length ? rated.reduce(function (sum, n) { return sum + ratings[n]; }, 0) / rated.length : 0;
@@ -1489,10 +1658,19 @@
   var lastStreak = null;
   function updateStreak() {
     var st = streaks(myLogAll()), chip = $("streak-chip");
+    var level = st.current >= 30 ? 2 : st.current >= 7 ? 1 : 0; // orange, then blue at a week, then Amaterasu black
+    chip.dataset.level = level;
+    if (lastStreak !== null && level > (updateStreak.level || 0) && !reduceMotion()) {
+      replay(chip, "level-up");
+      clearTimeout(updateStreak.timer);
+      updateStreak.timer = setTimeout(function () { chip.classList.remove("level-up"); }, 1300);
+      buzz([12, 50, 20]);
+    }
+    updateStreak.level = level;
     chip.hidden = !st.current;
     $("streak-count").textContent = st.current;
     chip.classList.toggle("at-risk", !!st.current && !st.today);
-    chip.setAttribute("aria-label", plural(st.current, "day") + " in a row" +
+    chip.setAttribute("aria-label", plural(st.current, "day") + " in a row" + (level === 2 ? " (black flame)" : level === 1 ? " (blue flame)" : "") +
       (st.current && !st.today ? ". Watch an episode today to keep it going" : "") + ". Open the watch calendar");
     $("menu-streak").textContent = st.current ? "🔥 " + st.current : "";
     if (lastStreak !== null && st.current > lastStreak) {
@@ -3057,8 +3235,10 @@
     $("spoiler-shield").addEventListener("change", function () {
       prefs.shield = $("spoiler-shield").checked;
       savePrefs();
+      shieldWave(prefs.shield);
       applyShield();
     });
+    $("menu-sheet").addEventListener("close", shieldWaveOnClose);
     $("menu-sync").addEventListener("click", openSyncSheet);
     $("sync-chip").addEventListener("click", openSyncSheet);
     $("invite-banner").addEventListener("click", openSyncSheet);
@@ -3180,6 +3360,7 @@
     if (sync.controller && sync.controller.pushMember) sync.controller.pushMember(profile.id, memberPayload());
   }
   /** Someone's progress on a shared list: { n: { state, t } }. */
+  var membersSeen = false; // the first snapshot only fills in who's there
   function cleanProgress(p, total) {
     var out = {};
     if (p && typeof p === "object") Object.keys(p).forEach(function (k) {
@@ -3214,6 +3395,11 @@
       clean.id = id;
       next[id] = clean;
     });
+    if (membersSeen) Object.keys(next).forEach(function (id) { // someone just watched something: a toad brings the news
+      var now = next[id].last, was = members[id] && members[id].last;
+      if (now && (!was || now.at > was.at) && Date.now() - now.at < 120000) toadMessage(next[id].name + " watched Ep " + now.n);
+    });
+    membersSeen = true;
     members = next;
     membersBlocked = false;
     renderPartner();
@@ -3580,6 +3766,7 @@
     var root = document.documentElement;
     root.setAttribute("data-show", id); // the accent changes right away
     root.classList.add("show-leaving", "to-" + dir);
+    summonPuff();
     setTimeout(function () { window.location.reload(); }, reduceMotion() ? 0 : 230);
   }
   function initShowSwitch() {
@@ -3599,6 +3786,9 @@
       });
     });
     syncSegment(wrap);
+    if (document.documentElement.classList.contains("show-arrive")) whenSplashDone(function () {
+      if (!(SHIPPUDEN && timeSkip())) summonPuff(); // the first trip to Shippūden gets the time-skip card
+    });
     $("menu-wrapped-label").textContent = "Your " + CUR.short + " Wrapped";
     $("wrapped-title").textContent = CUR.short + " Wrapped";
     $("bulk-from").max = $("bulk-to").max = TOTAL;
