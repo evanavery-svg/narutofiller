@@ -20,7 +20,7 @@ To keep things simple, the site sorts episodes into just two categories:
   - **Ranks and badges:** Shippūden has its own rank ladder (Genin, Toad Apprentice, Jōnin, Sannin, Sage, Kage, and Hero of the Leaf for every one of its 297 canon episodes) and its own badges (Homecoming, its five big arcs, Team Kakashi, Hero of the Leaf, Believe It! for all 500 and so on). The streak and binge badges are shared, since they count both shows.
   - **Shippūden's look:** with the default theme its accent is a deeper red-orange instead of Naruto's jumpsuit orange, and its up-next card carries a faint 疾風伝 ("Shippūden"). Other themes keep their own colors.
   - **On a shared list,** each show is stored separately for each person (Naruto in `p`, `r`, `f`, `n` and `last`; Shippūden in `sp` and `sh`), so the two never overwrite each other. Everyone's streak counts both shows.
-  - **Backups** hold both shows. Restoring a backup made before Shippūden was added leaves your Shippūden progress alone.
+  - **Backups** hold both shows, plus your jutsu cards, quiz scores and headband. Restoring a backup made before Shippūden was added leaves your Shippūden progress alone.
 - **Simple, Apple-style design.** It uses the system font (San Francisco on Apple devices), grouped lists like the iPhone Settings app, switches and segmented controls. Naruto orange is the accent color.
   - The main screen has your progress, the **up-next card**, search, the **All / Canon / Filler** control and the episode list grouped by arc.
   - Everything else is in the **⋯** menu at the top right: Mark Several Episodes, the Skip-Filler Guide, Watch Together, Get the App, the two settings, Reset Progress, and where the data comes from.
@@ -100,7 +100,7 @@ To keep things simple, the site sorts episodes into just two categories:
   - Every episode row has an **ⓘ** button that opens its details, where you can rate it, favorite it, or change its status (Not Watched, Watched, Skipped).
   - Rated and favorite episodes show their stars and a heart in the list, and each arc shows your average rating.
   - **⋯ → Ratings & Favorites** lists your top-rated episodes (best first) and your favorites. Tap one to open it.
-- **Episode details.** The **ⓘ** panel shows the episode's arc, which manga chapters it adapts (or "anime-only" for filler), when it was marked watched, and, on a shared list, the other people's ratings and favorites ("Sara ★★★★★ ♥"). There are no plot summaries: the only sources are the wiki's spoiler-heavy synopses, which aren't ours to copy.
+- **Episode details.** The **ⓘ** panel shows the episode's short, spoiler-light description, its arc, which manga chapters it adapts (or "anime-only" for filler), whether it's a must-watch (and why, once you've seen it), when it was marked watched, and, on a shared list, the other people's ratings and favorites ("Sara ★★★★★ ♥").
 - **Notes and reactions.** In an episode's **ⓘ** details, react with one of 🔥 😭 😂 😮 😡 💤 (hype, sad, funny, shocked, angry, boring) and leave a short note (up to 280 characters).
   - Reactions show next to the episode in the list, and a small speech bubble means someone left a note.
   - On a shared list, everyone sees everyone else's reactions and notes in the details panel, and the activity line adds the other person's reaction ("Sara watched Ep 45 😭 · 2h ago").
@@ -112,10 +112,17 @@ To keep things simple, the site sorts episodes into just two categories:
   - Also shows your longest streak and how many days you've watched. On a shared list, everyone's streaks.
   - A day counts only for episodes marked one at a time. **Mark Several** doesn't count, since those are usually episodes you watched before using the app.
 - **Ninja rank and badges** (tap your rank next to your progress, or **⋯ → Rank & Badges**).
-  - Your rank goes up with the canon episodes you've watched: Academy Student, Genin (10), Chūnin (40), Jōnin (75), ANBU (100), Kage (120) and Hokage (all 130). Reaching a new rank with a single tick shows confetti and a forehead protector whose band color changes with each rank.
-  - 17 badges: your first episode; finishing each of the five canon arcs; 3-, 7- and 30-day streaks; 5 episodes in a day; rating 25 episodes; reacting to 10; skipping 10 filler; watching 25 filler; sharing 10 episodes with someone on your list; every canon episode; and all 220. A banner pops up when you earn one.
+  - Your rank goes up with the canon episodes you've watched: Academy Student, Genin (10), Chūnin (40), Jōnin (75), ANBU (100), Kage (120) and Hokage (all 130). Reaching a new rank with a single tick shows confetti and a forehead protector whose band color changes with each rank (unless you've picked your own cloth, below).
+  - 20 badges: your first episode; finishing each of the five canon arcs; 3-, 7- and 30-day streaks; 5 episodes in a day; rating 25 episodes; reacting to 10; skipping 10 filler; watching 25 filler; sharing 10 episodes with someone on your list; acing an arc quiz (**Top of the Class**); acing every one (**The Professor**); collecting every jutsu card (**Jutsu Master**); every canon episode; and all 220. A banner pops up when you earn one.
   - Badges stay earned even if you unmark episodes later. With the spoiler shield on, badges for arcs you haven't started hide their names.
   - On a shared list, **Your Team** shows everyone's rank and badge count.
+- **Must-watch episodes.** The episodes fans call essential (11 in Naruto, such as Rock Lee vs. Gaara and the Valley of the End; 20 in Shippūden) get a gold **Must-watch** tag in the list and on the up-next card. The details say *why*, but only once you've watched or skipped it, so the tag never gives anything away. Searching "must-watch" lists them.
+- **Jutsu cards** (**⋯ → Jutsu Cards**). Finishing a main story arc unlocks a collectible card for a jutsu from it: 5 in Naruto (Shadow Clone Jutsu, Primary Lotus, Summoning Jutsu, Rasengan, Chidori) and 13 in Shippūden (Kamui through Six Paths: Chibaku Tensei). Each card shows the jutsu, its Japanese name, who uses it and a line about it, with a foil shine.
+  - The arc's celebration flips the new card in. Without a celebration (Mark Several, for example) a banner announces it.
+  - The binder shows every slot. Locked ones say which arc unlocks them, and with the spoiler shield on they don't name an arc you haven't started.
+  - Cards stay collected even if you unmark episodes later.
+- **Arc quizzes.** Every card comes with a three-question quiz about that arc, and only that arc, so it never spoils anything later. Start it from the celebration (**Take the Arc Quiz**) or the card in the binder. Tap an answer to see if you're right (the right one is shown either way), then get one to three stars. The best score is kept, and the binder marks aced quizzes.
+- **Your headband** (**⋯ → Your Headband**, or **Customize Headband** in Rank & Badges). Pick a village symbol (Leaf, Sand, Mist, Cloud, Stone, Sound or Rain), a cloth color (or **Rank**, which follows your rank) and a rogue ninja's scratch through the symbol. It shows on your rank chip, the Rank & Badges sheet, your rank and badge share images, and, on a shared list, as a small headband next to your name in the race and **Your Team**.
 - **Plan Tonight** (the button under the up-next card, or **⋯ → Plan Tonight**). Pick how much time you have (30 minutes to 3 hours) and it lines up the next episodes that fit, at about 23 minutes each, and shows when you'll be done. It skips filler when **Skip filler when continuing** is on. **Mark All Watched** marks them one at a time, so they count toward your streak, with **Undo**.
 - **Opening and ending songs.** Each episode's details show its opening and ending ("OP 2 · Haruka Kanata"), and the up-next card flags an episode with a new one ("🎵 New opening: GO!!!"). **⋯ → Openings & Endings** lists all 9 openings and 15 endings with their artists and episodes, marks the ones playing where you are, jumps to a song's first episode when you tap it, and ▶ searches YouTube for it.
 - **Time left and finish estimate.** Under your progress: "42h 33m of canon left · about 3 a day · done with canon around Dec 20".
@@ -176,13 +183,15 @@ firestore.rules       Firestore security rules to paste into the Firebase consol
 firebase.json         points the Firebase CLI / emulator at firestore.rules
 data/episodes.js      const EPISODES = [{ number, title, type, arc, chapters, desc }, ...] and SONGS (Naruto)
 data/shippuden.js     const SHIPPUDEN_EPISODES and SHIPPUDEN_SONGS, the same for Naruto Shippūden
+data/extras.js        const EXTRAS: both shows' must-watch episodes, jutsu cards and arc quizzes
 manifest.json         web app manifest
 service-worker.js     offline copy + network-first (always the newest version when online)
 icons/                Hidden Leaf symbol icons (192, 512, maskable 192/512, Apple 180, favicon, SVG)
 .nojekyll             tells GitHub Pages to serve the files as they are
 tools/                optional developer scripts (not needed to run the site)
   validate-data.js    checks both data files: 220 and 500 episodes numbered in order, every one with an arc and a
-                      description, and theme songs that cover every episode with no gaps; prints counts per type
+                      description, and theme songs that cover every episode with no gaps; prints counts per type;
+                      and checks data/extras.js (must-watch episodes, jutsu cards and their quizzes)
   make-icons.js       draws the leaf logo, regenerates the icons and the logo in the page header (needs Playwright)
   e2e-test.js         end-to-end browser test (needs Playwright)
   monkey-test.js      random-action test: hundreds of random taps, checking the screen matches the saved data
@@ -338,6 +347,8 @@ From then on:
 - The 20 openings and 40 endings: their titles, rōmaji and artists come from each song's wiki page.
 
 **Descriptions** (the `desc` field) were written for this app from the plot synopses on each episode's Fandom wiki page (retrieved 2026-11-15). They're one or two sentences, at most 180 characters, and describe the setup without the outcome. Shippūden's 500 were written the same way (retrieved 2026-11-26). `validate-data.js` checks that every episode of both shows has one.
+
+**Must-watch episodes, jutsu cards and quizzes** (`data/extras.js`) were written for this app. The must-watch picks are the series' most celebrated episodes, each with a one-line reason; there's one card per main story arc; and every quiz question is about events of its own arc. `validate-data.js` checks that each must-watch episode exists, each card's arc exists (with canon episodes) and they're in story order, and each card has three questions with three different answers.
 
 **Manga chapters** for each episode also come from the Fandom wiki (each episode page's `chapters` field). The 90 filler episodes have none.
 
@@ -512,9 +523,16 @@ OK: 220 episodes, numbered 1–220, no gaps or duplicates.
   - Wrapped shows the longest streak and biggest binge
 - **Rank and badges:**
   - 9 canon episodes is Academy Student, and the 10th from the card celebrates "Rank up: Genin!" with the headband
-  - the rank sheet shows the rank, what's next, where you are on the ladder, and 17 badges
+  - the rank sheet shows the rank, what's next, where you are on the ladder, and 20 badges
   - badges already earned when the app opens are saved quietly; a new one pops up above an open sheet, and tapping the banner opens Rank & Badges
   - badges stay earned after unticking, and with the shield on, unstarted arcs' badges hide their names
+- **Must-watch:** exactly the must-watch episodes have the gold tag (and the 90 Filler tags are unchanged), the up-next card shows it, the details only say why once you've watched it (and an ordinary episode has no such line), and searching "must-watch" finds them all
+- **Jutsu cards and quizzes:**
+  - finishing Land of Waves flips its card (Shadow Clone Jutsu) in on the celebration, with **Take the Arc Quiz**, and the menu counts 1 of 5
+  - the binder has 5 cards with 1 collected; locked ones say which arc unlocks them; a collected one shows the jutsu, its Japanese name and its user
+  - the quiz has three questions with three choices; a wrong answer is marked, the right one shown and the rest disabled; 2 of 3 shows two stars and **Try Again**; 3 of 3 is "Perfect", saves the best score and earns Top of the Class; a worse retry keeps the best
+  - with celebrations off, the banner announces the card; with the spoiler shield, locked cards don't name arcs you haven't started; and there are no quiz buttons before you collect a card
+- **Headband:** 7 villages and 8 cloths, starting on the Leaf and your rank's color; picking the Sand, red cloth and the rogue's scratch updates the preview and its description, is saved, recolors the rank chip and shows in the rank sheet after a reload; and **Rank** goes back to following your rank
 - **Plan Tonight:** 1 hour is 2 episodes and 2 hours is 5, it says when you'll be done, marking them counts toward today's streak (one at a time), **Undo** works, and it remembers the time you picked.
 - **Theme songs:** the card flags a new opening, details show the opening and ending, the list has 9 openings and 15 endings with the current ones marked, ▶ links to a YouTube search, and tapping a song jumps to its first episode.
 - **Themes:** Naruto by default; picking Akatsuki recolors the app, adds the pattern, changes the browser bar color and updates the menu; it's kept after a reload; and switching back to Naruto restores everything.
@@ -592,13 +610,14 @@ It checks:
   - **With Ana** skips what Ana has seen, says what you still need on your own, and **Watched** (and **Undo**) reach Ana
   - **Plan Tonight** plans for both and marks for both
   - the rank sheet shows Ana's rank
+  - Ben sees the default Leaf headband next to Ana's name, then her new Cloud headband with green cloth once she picks it
   - the rules refuse lists with more than 10 people
 - **Live sync:** ticks and unticks going both ways, skipping from the up-next card (and **Undo**) reaching the other device, marking several episodes and **Undo** reaching the other device, and reset clearing the other device.
 - **Offline:** changes made offline converging with the other device's changes after reconnecting, including a change made offline just before the app was closed.
 - **Leave:** stopping sharing, and staying left after a reload.
 - **Security rules:** listing rooms, malformed codes, unexpected fields, deletes, and other collections are all refused.
 
-The last runs passed all 416 checks in `e2e-test.js` and all 89 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
+The last runs passed all 448 checks in `e2e-test.js` and all 92 in `sync-test.js`. Lighthouse 11 (the last version with a PWA category) scored **PWA 100, Accessibility 100, Best Practices 100, Performance 95** in light mode (performance was 97–99 before the startup animation, which covers the first two seconds), and a scan of dark mode found no low-contrast text. Lighthouse also confirmed "Web app manifest and service worker meet the installability requirements". Lighthouse 12 and later no longer have a PWA category. In current Chrome, see **DevTools → Application → Manifest** for installability.
 
 ## Legal
 

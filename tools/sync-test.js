@@ -301,6 +301,17 @@ async function waitFor(fn, timeout = 8000) {
     await tick(A.page, 1);
     check("race: A sees it's ahead", (await waitFor(async () => (await A.page.textContent("#race-text")) === "You're 1 canon episode ahead of Benji", 10000)) === true, await A.page.textContent("#race-text"));
     check("race: B sees Ana ahead", (await waitFor(async () => (await B.page.textContent("#race-text")) === "Ana is 1 canon episode ahead", 10000)) === true, await B.page.textContent("#race-text"));
+    // Ana's headband: B sees it next to her name
+    check("headband: before Ana designs one, B sees the default Leaf by her name", await B.page.evaluate(() => { const hb = document.querySelector("#race-rows .race-row:nth-child(2) .mini-hb"); return !!hb && !hb.style.getPropertyValue("--band") && !!hb.querySelector(".app-leaf"); }));
+    await A.page.click("#menu-open"); await A.page.click("#menu-headband");
+    await A.page.click('#hb-villages [data-v="cloud"]');
+    await A.page.click('#hb-colors [data-c="green"]');
+    await closeSheets(A.page);
+    check("headband: Ana's new headband (Cloud, green) shows by her name for B", (await waitFor(() => B.page.evaluate(() => {
+      const hb = document.querySelector("#race-rows .race-row:nth-child(2) .mini-hb");
+      return !!hb && hb.style.getPropertyValue("--band") === "#2f8f4e" && !hb.querySelector(".app-leaf") && !!hb.querySelector(".hb-symbol") && !hb.classList.contains("rogue");
+    }), 10000)) === true);
+    check("headband: and on B's own row, B's default", await B.page.evaluate(() => !!document.querySelector("#race-rows .race-row.me .mini-hb .app-leaf")));
     check("together card: the switch shows on a shared list", await B.page.isVisible("#deck-mode") && (await B.page.textContent("#deck-mode-us")) === "With Ana");
     check("together card: Just Me shows B's own next episode", (await B.page.textContent("#deck-num")) === "Episode 1");
     await B.page.click("#deck-mode-us");

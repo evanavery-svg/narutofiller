@@ -8,7 +8,7 @@
  * A new version of this file takes over immediately (no "update available" step).
  * Bump CACHE_VERSION only when the PRECACHE list changes.
  */
-const CACHE_VERSION = "v2.5.0";
+const CACHE_VERSION = "v2.6.0";
 const CACHE_NAME = "naruto-filler-" + CACHE_VERSION;
 const NETWORK_TIMEOUT_MS = 3500;
 
@@ -20,6 +20,7 @@ const PRECACHE = [
   "./app.js",
   "./data/episodes.js",
   "./data/shippuden.js",
+  "./data/extras.js",
   "./firebase-config.js",
   "./sync.js",
   "./manifest.json",
@@ -40,6 +41,7 @@ const CHECKED = [
   "./sync.js",
   "./data/episodes.js",
   "./data/shippuden.js",
+  "./data/extras.js",
   "./firebase-config.js",
   "./manifest.json"
 ];

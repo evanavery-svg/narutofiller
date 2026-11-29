@@ -902,6 +902,126 @@ const collapse = (nums) => {
       }
     }
 
+    // Must-watch episodes, jutsu cards, arc quizzes and your headband (fresh browsers)
+    {
+      const fresh = async (setup, opts = {}) => {
+        const c = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", ...opts });
+        await c.addInitScript(noSplash);
+        await c.addInitScript((fn) => { if (sessionStorage.getItem("seeded")) return; sessionStorage.setItem("seeded", "1"); localStorage.setItem("naruto-filler:profile:v1", JSON.stringify({ id: "extrasxxxxxx", name: "X", asked: true })); new Function(fn)(); }, setup);
+        const pg = await c.newPage();
+        const errs = [];
+        pg.on("pageerror", (e) => errs.push(e.message));
+        await pg.goto(BASE);
+        return { c, pg, errs };
+      };
+      const first18 = `localStorage.setItem("naruto-filler:watched:v1", JSON.stringify(Array.from({ length: 18 }, (_, i) => i + 1)));`;
+      let { c, pg, errs } = await fresh(first18);
+      const mw = await pg.evaluate(() => EXTRAS.naruto.mustWatch);
+      check("must-watch: the gold tag is on exactly the must-watch episodes", (await pg.locator(".episode .must-badge").count()) === Object.keys(mw).length &&
+        (await pg.textContent("#ep-19 .must-badge")) === "Must-watch" && (await pg.locator("#ep-20 .must-badge").count()) === 0);
+      check("must-watch: the Filler tags are unchanged", (await pg.locator(".episode .badge").count()) === 90);
+      check("must-watch: the up-next card says so when it's one", await pg.isVisible("#deck-must") && await pg.evaluate(() => document.getElementById("deck-card").classList.contains("must")));
+      await pg.click("#ep-19 .ep-info");
+      check("must-watch: before you watch it, the details don't say why", await pg.isVisible("#ep-sheet-must") && (await pg.textContent("#ep-sheet-must-why")).includes("You'll see once you've watched it") && !(await pg.textContent("#ep-sheet-must")).includes(mw[19]));
+      await pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+      await pg.click("#ep-2 .ep-info");
+      check("must-watch: an ordinary episode has no must-watch line", !(await pg.isVisible("#ep-sheet-must")));
+      await pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+      await pg.fill("#search", "must-watch");
+      await pg.waitForTimeout(300);
+      check("must-watch: searching \"must-watch\" finds them", (await pg.locator(".episode:not([hidden])").count()) === Object.keys(mw).length);
+      await pg.fill("#search", "");
+
+      // finishing Land of Waves: its jutsu card flips in on the celebration, with the quiz
+      check("cards: the menu counts none collected yet", (await pg.textContent("#menu-cards-value")) === "0 of 5");
+      await pg.click("#deck-watch");
+      check("cards: finishing Land of Waves shows its jutsu card on the celebration", await waitFor(() => pg.evaluate(() => document.getElementById("celebrate-sheet").open), 2000) &&
+        (await pg.textContent("#celebrate-card .jc-name")) === "Shadow Clone Jutsu" && (await pg.textContent("#celebrate-text")).includes("New jutsu card: Shadow Clone Jutsu!") &&
+        !(await pg.isVisible("#celebrate-emoji")) && await pg.isVisible("#celebrate-quiz"));
+      check("cards: it's collected", (await pg.textContent("#menu-cards-value")) === "1 of 5" && await pg.evaluate(() => typeof JSON.parse(localStorage.getItem("naruto-filler:profile:v1")).cards.card1 === "number"));
+      await pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+      await pg.fill("#search", "19"); // its arc has folded away now it's done
+      await pg.click("#ep-19 .ep-info");
+      check("must-watch: once watched, the details say why", (await pg.textContent("#ep-sheet-must-why")) === mw[19]);
+      await pg.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
+      await pg.fill("#search", "");
+      // ... then the quiz from the celebration
+      const quiz = await pg.evaluate(() => EXTRAS.naruto.cards[0].quiz);
+      const answerAll = async (wrongAt) => {
+        for (let k = 0; k < 3; k++) {
+          const q = await pg.textContent("#quiz-question"), qq = quiz.find((x) => x[0] === q);
+          await pg.click(`#quiz-choices .quiz-choice:text-is("${k === wrongAt ? qq[2] : qq[1]}")`);
+          if (k === wrongAt) {
+            check("quiz: a wrong answer is marked, the right one shown, and nothing else can be picked",
+              (await pg.textContent("#quiz-choices .wrong")) === qq[2] && (await pg.textContent("#quiz-choices .right")) === qq[1] &&
+              (await pg.textContent("#quiz-feedback")) === "Not quite. It's " + qq[1] + "." && (await pg.locator("#quiz-choices .quiz-choice:not(:disabled)").count()) === 0);
+          }
+          await pg.click("#quiz-next");
+        }
+      };
+      await pg.click("#menu-open"); await pg.click("#menu-cards");
+      check("cards: the binder has 5 cards, 1 collected", (await pg.locator("#card-grid .jutsu-card").count()) === 5 && (await pg.locator("#card-grid .jutsu-card.locked").count()) === 4 &&
+        (await pg.textContent("#cards-count")).startsWith("1 of 5 collected"));
+      check("cards: locked cards say which arc unlocks them", (await pg.textContent("#card-grid .card-slot:nth-child(2) .jc-arc")) === "Finish Chūnin Exams");
+      check("cards: a collected card shows the jutsu, its Japanese name and who uses it", (await pg.textContent("#card-grid .card-slot:first-child .jc-kanji")) === "影分身の術" &&
+        (await pg.textContent("#card-grid .card-slot:first-child .jc-user")) === "Naruto Uzumaki");
+      await pg.click("#card-grid .card-quiz");
+      check("quiz: opens with the arc's first question and three choices", await pg.evaluate(() => document.getElementById("quiz-sheet").open) &&
+        (await pg.textContent("#quiz-title")) === "Land of Waves Quiz" && (await pg.locator("#quiz-choices .quiz-choice").count()) === 3 && quiz.some((q) => q[0] === "What does Tazuna do for a living?"));
+      await answerAll(1);
+      check("quiz: 2 of 3 shows two stars and offers another go", await pg.isVisible("#quiz-result") && (await pg.locator("#quiz-score .quiz-star.on").count()) === 2 && await pg.isVisible("#quiz-again"));
+      await pg.click("#quiz-again");
+      await answerAll(-1);
+      check("quiz: all three right is a perfect score", (await pg.locator("#quiz-score .quiz-star.on").count()) === 3 && (await pg.textContent("#quiz-verdict")).startsWith("Perfect") && !(await pg.isVisible("#quiz-again")));
+      check("quiz: the best score is saved, and earns Top of the Class", await pg.evaluate(() => { const pr = JSON.parse(localStorage.getItem("naruto-filler:profile:v1")); return pr.quiz.card1 === 3 && typeof pr.badges.quiz === "number"; }));
+      await pg.click("#quiz-done");
+      check("quiz: Done goes back to the binder, which shows it aced", await pg.evaluate(() => document.getElementById("cards-sheet").open) && (await pg.textContent("#card-grid .card-quiz")) === "✓ Quiz aced");
+      await pg.click("#card-grid .card-quiz");
+      await answerAll(0);
+      check("quiz: a worse retry keeps the best score", await pg.evaluate(() => JSON.parse(localStorage.getItem("naruto-filler:profile:v1")).quiz.card1 === 3));
+      check("cards & quizzes: no JS errors", errs.length === 0, errs.join(" | "));
+      await c.close();
+
+      // with celebrations off (or Mark Several), a new card is announced in the banner instead
+      ({ c, pg, errs } = await fresh(first18 + ` window.NF_NO_CELEBRATION = true;`));
+      await pg.click("#deck-watch");
+      check("cards: without the celebration, the banner announces the new card", await waitFor(async () => ((await pg.textContent("#badge-pop-text")) || "") === "Jutsu card unlocked: Shadow Clone Jutsu", 7000));
+      await c.close();
+      // the spoiler shield hides the name of an arc you haven't started
+      ({ c, pg } = await fresh(`localStorage.setItem("naruto-filler:prefs:v1", JSON.stringify({ shield: true })); localStorage.setItem("naruto-filler:watched:v1", "[1]");`));
+      await pg.click("#menu-open"); await pg.click("#menu-cards");
+      check("cards: with the spoiler shield, a locked card doesn't name an arc you haven't started", (await pg.textContent("#card-grid .card-slot:nth-child(3) .jc-arc")) === "Finish a later arc" &&
+        (await pg.textContent("#card-grid .card-slot:first-child .jc-arc")) === "Finish Land of Waves");
+      await c.close();
+      // a quiz can't be opened for a card you don't have
+      ({ c, pg } = await fresh(``));
+      await pg.click("#menu-open"); await pg.click("#menu-cards");
+      check("cards: no quiz buttons before you collect anything", (await pg.locator("#card-grid .card-quiz").count()) === 0 && (await pg.textContent("#cards-count")) === "0 of 5 collected");
+      await c.close();
+
+      // Your headband
+      ({ c, pg, errs } = await fresh(``));
+      await pg.click("#menu-open"); await pg.click("#menu-headband");
+      check("headband: 7 villages and 8 cloths, the Leaf and your rank's color to start", (await pg.locator("#hb-villages [role=radio]").count()) === 7 && (await pg.locator("#hb-colors [role=radio]").count()) === 8 &&
+        (await pg.getAttribute('#hb-villages [data-v="leaf"]', "aria-checked")) === "true" && (await pg.getAttribute('#hb-colors [data-c="rank"]', "aria-checked")) === "true" &&
+        (await pg.textContent("#hb-desc")) === "Leaf headband");
+      await pg.click('#hb-villages [data-v="sand"]');
+      await pg.click('#hb-colors [data-c="red"]');
+      await pg.click('label:has(#hb-rogue)');
+      check("headband: picking the Sand, red cloth and a rogue's scratch", (await pg.textContent("#hb-desc")) === "A scratched-through Sand headband, red cloth" &&
+        await pg.evaluate(() => { const e = document.getElementById("hb-preview"); return e.classList.contains("rogue") && e.style.getPropertyValue("--band") === "#c8221d" && e.querySelector(".emblem-plate").dataset.v === "sand"; }));
+      check("headband: it's saved", await pg.evaluate(() => JSON.stringify(JSON.parse(localStorage.getItem("naruto-filler:profile:v1")).headband) === JSON.stringify({ v: "sand", c: "red", r: true })));
+      check("headband: the rank chip wears the new cloth", await pg.evaluate(() => document.getElementById("rank-chip").style.getPropertyValue("--band") === "#c8221d"));
+      await pg.reload();
+      await pg.click("#rank-chip");
+      check("headband: after a reload, the rank sheet shows it", await pg.evaluate(() => { const e = document.getElementById("rank-emblem"); return e.classList.contains("rogue") && e.querySelector(".emblem-plate").dataset.v === "sand" && e.style.getPropertyValue("--band") === "#c8221d"; }));
+      await pg.click("#rank-headband");
+      await pg.click('#hb-colors [data-c="rank"]');
+      check("headband: back to Rank, the cloth follows your rank again", await pg.evaluate(() => !document.getElementById("rank-chip").style.getPropertyValue("--band") && !document.getElementById("hb-preview").style.getPropertyValue("--band")));
+      check("headband: no JS errors", errs.length === 0, errs.join(" | "));
+      await c.close();
+    }
+
     // Naruto Shippūden: a switcher between the two shows, each with its own progress
     {
       const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", acceptDownloads: true });
@@ -1073,7 +1193,7 @@ const collapse = (nums) => {
       await p.click("#rank-chip");
       check("rank: the sheet shows the rank and what's next", (await p.textContent("#rank-title")) === "Genin" && (await p.textContent("#rank-next")) === "30 more canon episodes to Chūnin");
       check("rank: the ladder marks where you are", (await p.locator("#rank-ladder .rank-step.current").count()) === 1 && (await p.textContent("#rank-ladder .rank-step.current")).includes("Genin"));
-      check("badges: 17 badges, 1 earned", (await p.locator("#award-grid .award").count()) === 17 && (await p.locator("#award-grid .award.earned").count()) === 1 && (await p.textContent("#badge-count")) === "1 of 17");
+      check("badges: 20 badges, 1 earned", (await p.locator("#award-grid .award").count()) === 20 && (await p.locator("#award-grid .award.earned").count()) === 1 && (await p.textContent("#badge-count")) === "1 of 20");
       await p.evaluate(() => document.querySelectorAll("dialog[open]").forEach((d) => d.close()));
       await p.click("#menu-open");
       await p.click("#spoiler-shield");

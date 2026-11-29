@@ -612,6 +612,137 @@ button:disabled { opacity: 0.4; cursor: default; }
 @keyframes steam { 0% { opacity: 0; transform: translateY(4px) scale(0.6); } 30% { opacity: 0.8; } 100% { opacity: 0; transform: translateY(-16px) scale(1.5); } }
 .bowl-more { align-self: center; margin-left: 4px; font-size: 15px; font-weight: 800; animation: bowl-drop 0.45s calc(var(--i, 0) * 70ms + 700ms) ease-out backwards; }
 
+/* ---------- Jutsu cards ---------- */
+.cards-count { margin: -4px 4px 12px; color: var(--secondary); font-size: 15px; }
+.card-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.card-slot { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.sheet[open] .card-slot { animation: jc-rise 0.45s calc(var(--i, 0) * 45ms) cubic-bezier(.2, .8, .2, 1) backwards; }
+.jutsu-card {
+  --c1: #adb5bd; --c2: #495057;
+  position: relative; overflow: hidden; aspect-ratio: 5 / 7; padding: 10px 10px 9px; border-radius: 14px;
+  display: flex; flex-direction: column; justify-content: flex-end; gap: 2px;
+  background: radial-gradient(120% 80% at 80% 0%, color-mix(in srgb, var(--c1) 90%, #fff), var(--c1) 30%, var(--c2) 100%);
+  color: #fff; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), inset 0 0 0 5px rgba(0, 0, 0, 0.12), 0 8px 18px -8px rgba(0, 0, 0, 0.45);
+  outline-offset: 3px;
+}
+.jutsu-card::after { /* foil: a shine sweeps across now and then */
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.45) 48%, rgba(255, 240, 200, 0.2) 52%, transparent 62%) no-repeat;
+  background-size: 260% 100%; background-position: 130% 0; animation: card-foil 5s ease-in-out infinite;
+}
+@keyframes card-foil { 0%, 70% { background-position: 130% 0; } 100% { background-position: -130% 0; } }
+.jc-no { position: absolute; top: 8px; left: 10px; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; opacity: 0.85; }
+.jc-kanji {
+  font-family: "Hiragino Mincho ProN", "Yu Mincho", "Noto Serif CJK JP", serif; font-size: 13px; font-weight: 600; line-height: 1.2;
+  letter-spacing: 0.06em; opacity: 0.9; text-shadow: none;
+}
+.jc-icon { margin: auto; padding: 14px 0 4px; font-size: 44px; line-height: 1; filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.35)); }
+.jc-name { font-family: var(--font-display); font-size: 16px; font-weight: 800; line-height: 1.15; overflow-wrap: anywhere; }
+.jc-user { font-size: 12px; font-weight: 600; opacity: 0.9; }
+.jc-desc { margin-top: 3px; font-size: 11.5px; line-height: 1.3; opacity: 0.92; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
+.jc-arc { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.3); font-size: 10.5px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; opacity: 0.85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.jutsu-card.locked {
+  justify-content: center; align-items: center; text-align: center; text-shadow: none; color: var(--secondary);
+  background: repeating-linear-gradient(135deg, var(--fill) 0 8px, transparent 8px 16px), var(--surface);
+  box-shadow: inset 0 0 0 2px var(--separator);
+}
+.jutsu-card.locked::after { display: none; }
+.jutsu-card.locked .jc-no { color: var(--secondary); }
+.jc-lock { font-family: var(--font-display); font-size: 54px; font-weight: 800; line-height: 1; opacity: 0.5; }
+.jutsu-card.locked .jc-arc { border: 0; white-space: normal; text-transform: none; letter-spacing: 0; font-size: 12px; line-height: 1.3; opacity: 1; }
+.jutsu-card.spin { animation: card-spin 0.7s cubic-bezier(.3, 1.2, .5, 1); }
+@keyframes card-spin { from { transform: perspective(600px) rotateY(-360deg) scale(0.9); } }
+.card-quiz {
+  border: 0; border-radius: 10px; padding: 8px 6px; min-height: 36px;
+  background: var(--tint); color: var(--accent-text); font-size: 13px; font-weight: 600; cursor: pointer;
+}
+.card-quiz.aced { background: color-mix(in srgb, #2f9e44 16%, transparent); color: var(--canon-text); }
+/* unlocked at the end of the arc: the card flips in */
+.celebrate-card { width: 150px; margin: 0 auto 10px; perspective: 700px; }
+.celebrate-card .jutsu-card { animation: jc-flip 1s cubic-bezier(.2, .9, .3, 1.15) 0.15s backwards; }
+@keyframes jc-flip {
+  0% { transform: rotateY(-200deg) scale(0.5); opacity: 0; filter: brightness(2.2); }
+  45% { opacity: 1; }
+  100% { transform: none; filter: none; }
+}
+
+@keyframes jc-rise { from { transform: translateY(12px); opacity: 0; } }
+
+/* ---------- Arc quiz ---------- */
+.quiz-steps { display: flex; justify-content: center; gap: 8px; margin: 2px 0 10px; }
+.quiz-steps i { width: 28px; height: 6px; border-radius: 3px; background: var(--fill-strong); transition: background 0.25s; }
+.quiz-steps i.now { background: var(--accent); }
+.quiz-steps i.right { background: #34c759; }
+.quiz-steps i.wrong { background: #ff3b30; }
+.quiz-step { margin: 0; text-align: center; color: var(--secondary); font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; }
+.quiz-question { margin: 6px 4px 16px; text-align: center; font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.3; text-wrap: balance; }
+.quiz-choices { display: grid; gap: 10px; }
+.quiz-choice {
+  min-height: 52px; padding: 12px 16px; border: 0; border-radius: 14px; background: var(--sheet-group); color: var(--label);
+  font-size: 17px; font-weight: 600; text-align: left; cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--separator);
+  transition: background 0.2s, box-shadow 0.2s, transform 0.12s;
+}
+.quiz-choice:active:not(:disabled) { transform: scale(0.98); }
+.quiz-choice:disabled { cursor: default; opacity: 0.55; }
+.quiz-choice.right { opacity: 1; background: color-mix(in srgb, #34c759 18%, var(--sheet-group)); box-shadow: inset 0 0 0 2px #34c759; }
+.quiz-choice.wrong { opacity: 1; background: color-mix(in srgb, #ff3b30 14%, var(--sheet-group)); box-shadow: inset 0 0 0 2px #ff3b30; animation: quiz-shake 0.35s; }
+.quiz-choice.right::after { content: " ✓"; color: #248a3d; }
+.quiz-choice.wrong::after { content: " ✗"; color: #d70015; }
+@keyframes quiz-shake { 25% { transform: translateX(-6px); } 50% { transform: translateX(5px); } 75% { transform: translateX(-3px); } }
+.quiz-choices.deal .quiz-choice { animation: jc-rise 0.35s calc(var(--i, 0) * 60ms) cubic-bezier(.2, .8, .2, 1) backwards; }
+.quiz-feedback { min-height: 1.4em; margin: 14px 0 12px; text-align: center; font-size: 16px; font-weight: 600; }
+.quiz-feedback.good { color: #248a3d; }
+.quiz-feedback.bad { color: var(--filler-text); }
+#quiz-play .button-filled, .quiz-result .button-filled { width: 100%; }
+.quiz-result { text-align: center; padding: 6px 0 4px; }
+.quiz-result .button-plain { margin-top: 8px; }
+.quiz-score { display: flex; justify-content: center; gap: 10px; font-size: 46px; line-height: 1; color: var(--tertiary); }
+.quiz-star.on { color: #f2b705; text-shadow: 0 2px 10px rgba(242, 183, 5, 0.5); }
+.sheet[open] .quiz-result:not([hidden]) .quiz-star { animation: quiz-star-pop 0.5s calc(0.15s + var(--i, 0) * 0.15s) cubic-bezier(.3, 1.6, .5, 1) backwards; }
+@keyframes quiz-star-pop { from { transform: scale(0) rotate(-90deg); opacity: 0; } }
+.quiz-result.aced .quiz-score { animation: aced-glow 1.2s 0.6s ease-out; }
+@keyframes aced-glow { 40% { filter: drop-shadow(0 0 14px #ffd43b); transform: scale(1.12); } }
+.quiz-verdict { margin: 14px 0 18px; font-size: 17px; font-weight: 600; }
+
+/* ---------- Your headband ---------- */
+.rank-headband { display: block; margin: 0 auto 6px; font-size: 15px; }
+.hb-preview { margin-top: 0; }
+.hb-preview.restrike .emblem-plate { animation: plate-in 0.6s cubic-bezier(.3, 1.4, .5, 1); }
+.hb-preview.retie .emblem-band { animation: band-in 0.45s cubic-bezier(.2, .8, .2, 1); }
+.hb-desc { margin: 0 0 6px; text-align: center; color: var(--secondary); font-size: 15px; font-weight: 600; }
+.emblem-plate .hb-symbol, .hb-village-plate svg, .mini-plate svg { fill: none; stroke: #3b424b; stroke-linecap: round; stroke-linejoin: round; }
+.emblem-plate .hb-symbol { width: 62%; height: 62%; stroke-width: 7; }
+.rank-emblem.rogue .emblem-plate::before { /* a rogue ninja's scratch */
+  content: ""; position: absolute; left: 7%; right: 7%; top: 50%; height: 5px; margin-top: -2px; z-index: 1; border-radius: 3px;
+  background: #3b424b; box-shadow: 0 1px 0 rgba(255, 255, 255, 0.7); transform: rotate(-8deg);
+}
+.hb-villages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 6px; }
+.hb-village {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 2px; border: 0; border-radius: 12px;
+  background: var(--sheet-group); color: var(--label); font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: inset 0 0 0 1.5px transparent;
+}
+.hb-village[aria-checked="true"] { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-text); }
+.hb-village-plate { display: grid; place-items: center; width: 44px; height: 32px; border-radius: 7px; background: linear-gradient(160deg, #fbfcfd, #d5dbe2 40%, #9aa4b0); box-shadow: inset 0 1px 0 #fff, 0 1px 3px rgba(0, 0, 0, 0.25); }
+.hb-village-plate svg { width: 26px; height: 26px; stroke-width: 8; }
+.hb-village-plate .app-leaf { stroke-width: 8; }
+.hb-colors { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+.hb-color {
+  width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  background: var(--sw); box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.2), 0 0 0 1px var(--separator);
+}
+.hb-color.rank { width: auto; padding: 0 12px; border-radius: 20px; color: #fff; font-size: 13px; font-weight: 700; background: linear-gradient(90deg, #8e8e93, #2f5fb3, #3f7d3a, #2b2b30, #c8221d, #e8590c); }
+.hb-color[aria-checked="true"] { box-shadow: 0 0 0 2px var(--sheet-bg), 0 0 0 4px var(--accent); }
+/* a tiny one next to a name */
+.mini-hb { position: relative; display: inline-block; flex: none; width: 20px; height: 10px; margin-right: 6px; vertical-align: -1px; border-radius: 3px; background: var(--band, #3a5ba0); }
+.mini-plate { position: absolute; left: 4px; right: 4px; top: -2px; bottom: -2px; display: grid; place-items: center; border-radius: 3px; background: linear-gradient(180deg, #f4f6f9, #a9b2bd); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.25); }
+.mini-plate svg { width: 10px; height: 10px; stroke-width: 11; }
+.mini-hb.rogue .mini-plate::after { content: ""; position: absolute; left: 1px; right: 1px; top: 50%; height: 1.5px; background: #3b424b; transform: rotate(-10deg); }
+.person-hb { display: inline-flex; align-items: center; }
+@media (prefers-reduced-motion: reduce) {
+  .jutsu-card::after, .celebrate-card .jutsu-card, .quiz-choice.wrong, .jutsu-card.spin { animation: none; }
+}
+
 /* ---------- Layout ---------- */
 .container {
   max-width: 680px; margin: 0 auto;
@@ -999,6 +1130,27 @@ label.row { cursor: pointer; }
 .ep-main { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: 4px 10px; }
 .ep-title { display: block; margin: 0; font-size: 17px; line-height: 1.3; overflow-wrap: anywhere; }
 .episode.is-watched .ep-title { color: var(--secondary); }
+/* Must-watch: a gold tag (and a gold edge on the row) */
+.ep-tags { flex: none; display: inline-flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; }
+.must-badge {
+  flex: none; display: inline-flex; align-items: center; gap: 3px; padding: 2px 8px; border-radius: 6px;
+  background: linear-gradient(135deg, #ffe066, #f2b705 55%, #e09f00); color: #4a3300;
+  font-size: 12px; font-weight: 700; letter-spacing: 0.01em; white-space: nowrap;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 1px 2px rgba(150, 100, 0, 0.25);
+}
+.must-badge::before { content: "✦"; font-size: 10px; }
+.episode.must { box-shadow: inset 3px 0 0 #f2b705; }
+.deck-chips { flex: none; display: inline-flex; align-items: center; gap: 6px; }
+.deck-must {
+  padding: 3px 10px; border-radius: 99px; background: linear-gradient(135deg, #ffe066, #f2b705); color: #4a3300;
+  font-size: 13px; font-weight: 800; letter-spacing: 0.04em; text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(242, 183, 5, 0.45);
+}
+.deck-must::before { content: "✦ "; }
+.deck-card.must { outline: 2px solid #ffd43b; outline-offset: -2px; }
+.ep-sheet-must { margin: 8px 0 0; font-size: 15px; line-height: 1.4; color: var(--secondary); }
+.ep-sheet-must .must-badge { vertical-align: 1px; margin-right: 2px; }
+
 .badge {
   flex: none; padding: 2px 8px; border-radius: 6px;
   background: color-mix(in srgb, var(--filler) 14%, transparent); color: var(--filler-text);
@@ -1562,11 +1714,11 @@ html.theme-reveal::view-transition-new(root) { animation: theme-reveal 0.65s cub
 .counting::after { content: attr(data-shown); position: absolute; inset: 0; -webkit-text-fill-color: currentColor; white-space: nowrap; }
 
 /* Rank up: rings of chakra burst from behind the headband */
-.sheet[open] .rank-emblem.big:not([hidden])::before, .sheet[open] .rank-emblem.big:not([hidden])::after {
+.sheet[open] .rank-emblem.big:not([hidden]):not(.hb-preview)::before, .sheet[open] .rank-emblem.big:not([hidden]):not(.hb-preview)::after {
   content: ""; position: absolute; left: 50%; top: 50%; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%;
   border: 3px solid var(--accent); opacity: 0; animation: chakra 1.5s 0.5s cubic-bezier(.2, .7, .3, 1) 2;
 }
-.sheet[open] .rank-emblem.big:not([hidden])::after { animation-delay: 0.8s; border-color: #5ac8fa; }
+.sheet[open] .rank-emblem.big:not([hidden]):not(.hb-preview)::after { animation-delay: 0.8s; border-color: #5ac8fa; }
 @keyframes chakra { 0% { opacity: 0.9; transform: scale(0.3); } 100% { opacity: 0; transform: scale(3.2); } }
 
 /* Reactions float up from the button you tapped */

@@ -1,8 +1,9 @@
 /* Naruto Filler Guide — vanilla JS, no dependencies.
- * Expects EPISODES/SONGS (data/episodes.js) and SHIPPUDEN_EPISODES/SHIPPUDEN_SONGS (data/shippuden.js).
+ * Expects EPISODES/SONGS (data/episodes.js) and SHIPPUDEN_EPISODES/SHIPPUDEN_SONGS (data/shippuden.js),
+ * and EXTRAS (data/extras.js: must-watch episodes, jutsu cards and quizzes; optional).
  * One show is shown at a time: switching shows saves the choice and reloads the page.
  */
-(function (NARUTO_EPISODES, NARUTO_SONGS, SHIP_EPISODES, SHIP_SONGS) {
+(function (NARUTO_EPISODES, NARUTO_SONGS, SHIP_EPISODES, SHIP_SONGS, ALL_EXTRAS) {
   "use strict";
 
   // ---------- Which show ----------
@@ -24,6 +25,9 @@
   var CUR = SHOWS[SHOW];
   var OTHER = SHOWS[SHOW === "naruto" ? "shippuden" : "naruto"] || null;
   var EPISODES = CUR.episodes, SONGS = CUR.songs;
+  var EXTRA = (ALL_EXTRAS && ALL_EXTRAS[SHOW]) || { mustWatch: {}, cards: [] };
+  /** Why fans call an episode a must-watch (or "" if it isn't one). */
+  function mustWatch(n) { return (EXTRA.mustWatch && EXTRA.mustWatch[n]) || ""; }
   var LAST = CUR.lastKey; // profile[LAST]: your latest episode of this show
   var SHIPPUDEN = SHOW === "shippuden";
   document.documentElement.setAttribute("data-show", SHOW);
@@ -58,7 +62,7 @@
   }
   var STORAGE = Object.assign(showStorage(CUR), {
     prefs: "naruto-filler:prefs:v1",
-    profile: "naruto-filler:profile:v1", // { id, name, asked, badges, last: { n, at }, lastShippuden: { n, at } }
+    profile: "naruto-filler:profile:v1", // { id, name, asked, badges, cards, quiz, headband, last: { n, at }, lastShippuden: { n, at } }
     room: "naruto-filler:room:v1"        // shared list code, if any (one list for both shows)
   });
 
@@ -130,6 +134,8 @@
   if (!/^[a-z0-9]{12}$/.test(profile.id || "")) profile.id = randomId(12);
   if (typeof profile.name !== "string") profile.name = "";
   if (!profile.badges || typeof profile.badges !== "object" || Array.isArray(profile.badges)) profile.badges = {}; // { badgeId: time earned }
+  if (!profile.cards || typeof profile.cards !== "object" || Array.isArray(profile.cards)) profile.cards = {}; // { cardId: time unlocked }
+  if (!profile.quiz || typeof profile.quiz !== "object" || Array.isArray(profile.quiz)) profile.quiz = {}; // { cardId: best score of 3 }
   save(STORAGE.profile, profile);
   function saveProfile() { save(STORAGE.profile, profile); pushMember(); }
 
@@ -318,7 +324,7 @@
   }
 
   // Precomputed search text per episode
-  var searchIndex = EPISODES.map(function (ep) { return normalize(ep.title + " \u0001 " + (ep.desc || "")); });
+  var searchIndex = EPISODES.map(function (ep) { return normalize(ep.title + " \u0001 " + (ep.desc || "") + (mustWatch(ep.number) ? " \u0001 must-watch must watch" : "")); });
 
   // ---------- Build static UI ----------
   // "All / Canon / Filler" segmented control
@@ -423,12 +429,22 @@
     title.className = "ep-title";
     title.textContent = ep.title;
     main.appendChild(title);
+    var tags = document.createElement("span");
+    tags.className = "ep-tags";
+    if (mustWatch(ep.number)) { // a gold tag; why is in the details, once you've seen it
+      li.classList.add("must");
+      var must = document.createElement("span");
+      must.className = "must-badge";
+      must.textContent = "Must-watch";
+      tags.appendChild(must);
+    }
     if (kind === "filler") {
       var badge = document.createElement("span");
       badge.className = "badge";
       badge.textContent = "Filler";
-      main.appendChild(badge);
+      tags.appendChild(badge);
     }
+    if (tags.firstChild) main.appendChild(tags);
 
     var meta = document.createElement("span");
     meta.className = "ep-meta";
@@ -1585,6 +1601,8 @@
     $("deck-card").dataset.kind = kind;
     $("deck-arc").textContent = ep.arc;
     $("deck-kind").textContent = kind === "filler" ? "Filler" : "Canon";
+    $("deck-must").hidden = !mustWatch(ep.number);
+    $("deck-card").classList.toggle("must", !!mustWatch(ep.number));
     $("deck-num").textContent = "Episode " + ep.number;
     $("deck-title").textContent = ep.title;
     $("deck-desc").textContent = ep.desc || "";
@@ -1824,13 +1842,19 @@
 
   // ---------- Arc complete! ----------
   /** The confetti card. rank: show the headband for a new rank (-1 for none). */
-  function showCelebration(title, text, rank) {
+  var celebrateCard = null;
+  function showCelebration(title, text, rank, card) {
     $("celebrate-title").textContent = title;
     $("celebrate-text").textContent = text;
-    var hasRank = rank >= 0;
-    $("celebrate-emoji").hidden = hasRank;
+    var hasRank = rank >= 0 && !card; // a new jutsu card takes the headband's place
+    celebrateCard = card || null;
+    $("celebrate-emoji").hidden = hasRank || !!card;
     $("celebrate-rank").hidden = !hasRank;
     if (hasRank) fillEmblem($("celebrate-rank"), rank);
+    $("celebrate-card").hidden = !card;
+    $("celebrate-card").textContent = "";
+    if (card) $("celebrate-card").appendChild(cardEl(card));
+    $("celebrate-quiz").hidden = !card;
     $("celebrate-share").hidden = !hasRank;
     openDialog($("celebrate-sheet"), $("celebrate-ok"));
     buzz(hasRank ? [18, 60, 18, 60, 40] : [14, 50, 28]);
@@ -1843,9 +1867,13 @@
     var idx = arcs.indexOf(a), next = arcs[idx + 1];
     var w = a.numbers.filter(function (n) { return watched.has(n); }).length;
     var up = rankUp >= 0 ? rankUp : -1;
+    checkCards(); // (progress may not be redrawn yet)
+    var card = CARDS.filter(function (c) { return c.def.arc === a.name && pendingCards.indexOf(c) !== -1; })[0];
+    if (card) pendingCards.splice(pendingCards.indexOf(card), 1); // shown here instead of announced
     showCelebration(a.name + " complete!", w + " episode" + (w === 1 ? "" : "s") + " watched" +
       (avg ? " · your average ★ " + avg.toFixed(1) : "") + (next ? ". Next up: " + (prefs.shield && !arcStarted(next) ? "the next arc" : next.name) + "." : ". That's the whole series!") +
-      (up !== -1 ? " And you're now " + (/^[AEIOU]/.test(RANKS[up].name) ? "an " : "a ") + RANKS[up].name + "!" : ""), up);
+      (up !== -1 ? " And you're now " + (/^[AEIOU]/.test(RANKS[up].name) ? "an " : "a ") + RANKS[up].name + "!" : "") +
+      (card ? " New jutsu card: " + card.def.jutsu + "!" : ""), up, card);
   }
   /** Confetti from the middle of the card. leaves: for a new rank, leaves drift down as well. */
   function confetti(canvas, leaves) {
@@ -2236,19 +2264,131 @@
     return r;
   }
   function myRank() { return rankFor(myCanon()); }
-  /** The headband: a cloth band behind a metal plate with the leaf. */
-  function fillEmblem(el, rank) {
+  /** The headband: a cloth band behind a metal plate with your village's symbol. hb: whose (yours by default). */
+  function fillEmblem(el, rank, hb) {
+    hb = hb || myHeadband();
     if (!el.firstChild) {
       var band = document.createElement("span");
       band.className = "emblem-band";
       var plate = document.createElement("span");
       plate.className = "emblem-plate";
-      var leaf = document.querySelector(".app-mark .app-leaf");
-      if (leaf) plate.appendChild(leaf.cloneNode(true));
       el.appendChild(band);
       el.appendChild(plate);
     }
+    var pl = el.querySelector(".emblem-plate");
+    if (pl.dataset.v !== hb.v) { pl.dataset.v = hb.v; pl.textContent = ""; pl.appendChild(symbolEl(hb.v)); }
     el.dataset.rank = rank;
+    var col = hbColor(hb);
+    if (col) el.style.setProperty("--band", col); else el.style.removeProperty("--band");
+    el.classList.toggle("rogue", hb.r);
+  }
+
+  // ---------- Your headband ----------
+  // Village symbol, cloth color ("rank" follows your rank) and a rogue ninja's scratch. Saved in your
+  // profile (both shows), and shared on a shared list as "village.color.0|1".
+  var VILLAGES = [["leaf", "Leaf"], ["sand", "Sand"], ["mist", "Mist"], ["cloud", "Cloud"], ["stone", "Stone"], ["sound", "Sound"], ["rain", "Rain"]];
+  var HB_PATHS = { // 100 × 100, stroked like the leaf
+    sand: "M28 22H72M28 78H72M35 23Q50 50 35 77M65 23Q50 50 65 77M50 36v.1M44 66v.1M56 66v.1",
+    mist: "M33 22Q27 50 22 78M49 22Q43 50 38 78M65 22Q59 50 54 78M81 22Q75 50 70 78",
+    cloud: "M30 72C14 72 14 50 29 49C28 31 52 26 59 40C73 33 89 45 81 57C92 62 86 74 74 72ZM34 61H70",
+    stone: "M12 76L36 36L50 58L62 40L88 76ZM36 36L42 52M62 40L56 54",
+    sound: "M27 72a11 9 -20 1 0 22 -4a11 9 -20 1 0 -22 4M48 68V22Q63 28 70 45",
+    rain: "M30 24V76M43 24V76M57 24V76M70 24V76"
+  };
+  var HB_COLORS = [["rank", "Rank", ""], ["navy", "Navy", "#2f5fb3"], ["black", "Black", "#2b2d31"], ["red", "Red", "#c8221d"],
+    ["purple", "Purple", "#6b3fa0"], ["green", "Green", "#2f8f4e"], ["pink", "Pink", "#d6457f"], ["orange", "Orange", "#ef7d18"]];
+  function villageIds() { return VILLAGES.map(function (v) { return v[0]; }); }
+  function cleanHeadband(h) {
+    if (!h || typeof h !== "object") return null;
+    var v = villageIds().indexOf(h.v) !== -1 ? h.v : "leaf";
+    var c = HB_COLORS.some(function (x) { return x[0] === h.c; }) ? h.c : "rank";
+    return { v: v, c: c, r: h.r === true };
+  }
+  function myHeadband() { return cleanHeadband(profile.headband) || { v: "leaf", c: "rank", r: false }; }
+  function hbColor(hb) { var x = HB_COLORS.filter(function (k) { return k[0] === hb.c; })[0]; return x ? x[2] : ""; }
+  function hbCode(hb) { return hb.v + "." + hb.c + "." + (hb.r ? 1 : 0); }
+  function parseHb(code) {
+    var m = typeof code === "string" && /^([a-z]{3,8})\.([a-z]{3,8})\.([01])$/.exec(code);
+    return m ? cleanHeadband({ v: m[1], c: m[2], r: m[3] === "1" }) : null;
+  }
+  function hbName(hb) {
+    var v = VILLAGES.filter(function (x) { return x[0] === hb.v; })[0][1];
+    return (hb.r ? "a scratched-through " : "") + v + " headband" + (hb.c === "rank" ? "" : ", " + hbColorName(hb).toLowerCase() + " cloth");
+  }
+  function hbColorName(hb) { return HB_COLORS.filter(function (k) { return k[0] === hb.c; })[0][1]; }
+  function symbolEl(v) {
+    if (v === "leaf") { var leaf = document.querySelector(".app-mark .app-leaf"); if (leaf) return leaf.cloneNode(true); }
+    var ns = "http://www.w3.org/2000/svg", svg = document.createElementNS(ns, "svg"), path = document.createElementNS(ns, "path");
+    svg.setAttribute("viewBox", "0 0 100 100");
+    svg.setAttribute("class", "hb-symbol");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", HB_PATHS[v] || "");
+    svg.appendChild(path);
+    return svg;
+  }
+  /** A tiny headband for next to a name. */
+  function miniHeadband(hb, rank) {
+    var el = document.createElement("span");
+    el.className = "mini-hb" + (hb.r ? " rogue" : "");
+    el.dataset.rank = rank;
+    el.setAttribute("aria-hidden", "true");
+    var col = hbColor(hb);
+    if (col) el.style.setProperty("--band", col);
+    var plate = document.createElement("span");
+    plate.className = "mini-plate";
+    plate.appendChild(symbolEl(hb.v));
+    el.appendChild(plate);
+    return el;
+  }
+  function renderHeadbandSheet() {
+    var hb = myHeadband();
+    fillEmblem($("hb-preview"), myRank(), hb);
+    var desc = hbName(hb);
+    $("hb-desc").textContent = desc.charAt(0).toUpperCase() + desc.slice(1);
+    var vs = $("hb-villages");
+    if (!vs.firstChild) VILLAGES.forEach(function (v) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.dataset.v = v[0];
+      b.className = "hb-village";
+      var plate = document.createElement("span");
+      plate.className = "hb-village-plate";
+      plate.appendChild(symbolEl(v[0]));
+      b.appendChild(plate);
+      b.appendChild(document.createTextNode(v[1]));
+      vs.appendChild(b);
+    });
+    Array.prototype.forEach.call(vs.children, function (b) { b.setAttribute("aria-checked", String(b.dataset.v === hb.v)); });
+    var cs = $("hb-colors");
+    if (!cs.firstChild) HB_COLORS.forEach(function (c) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("role", "radio");
+      b.setAttribute("aria-label", c[0] === "rank" ? "Rank color (changes as you rank up)" : c[1]);
+      b.dataset.c = c[0];
+      b.className = "hb-color" + (c[0] === "rank" ? " rank" : "");
+      if (c[2]) b.style.setProperty("--sw", c[2]);
+      if (c[0] === "rank") b.textContent = "Rank";
+      cs.appendChild(b);
+    });
+    Array.prototype.forEach.call(cs.children, function (b) { b.setAttribute("aria-checked", String(b.dataset.c === hb.c)); });
+    $("hb-rogue").checked = hb.r;
+  }
+  function setHeadband(change) {
+    var before = myHeadband();
+    profile.headband = cleanHeadband(Object.assign({}, before, change));
+    saveProfile(); // and tells a shared list
+    renderHeadbandSheet();
+    if (!reduceMotion()) replay($("hb-preview"), change.v ? "restrike" : "retie");
+    updateRank();
+    if ($("rank-sheet").open) renderRankSheet();
+    $("race-rows").dataset.key = ""; // rebuilt with the new headband
+    renderRace();
+  }
+  function openHeadband() {
+    renderHeadbandSheet();
+    openDialog($("headband-sheet"));
   }
 
   // Each show has its own badges (Shippūden's ids start with "s-"); the streak and binge badges
@@ -2277,6 +2417,9 @@
       { id: P + "dodger", icon: "💨", name: "Filler Dodger", desc: "Skip 10 filler episodes", test: function (s) { return s.fillerSkipped >= 10; } },
       { id: P + "fillerfan", icon: "🍡", name: "Filler Fan", desc: "Watch 25 filler episodes", test: function (s) { return s.fillerWatched >= 25; } },
       { id: P + "team", icon: "🤝", name: SHIPPUDEN ? "Team Kakashi" : "Team 7", desc: "Share 10 watched episodes with someone on your list", test: function (s) { return s.shared >= 10; } },
+      { id: P + "quiz", icon: "🎓", name: "Top of the Class", desc: "Get every question right in an arc quiz", test: function (s) { return s.aced >= 1; } },
+      { id: P + "quizall", icon: "📚", name: "The Professor", desc: "Ace every arc quiz", test: function (s) { return CARDS.length > 0 && s.aced >= CARDS.length; } },
+      { id: P + "cards", icon: "🃏", name: "Jutsu Master", desc: "Collect every jutsu card", test: function (s) { return CARDS.length > 0 && s.cards >= CARDS.length; } },
       { id: P + "hokage", icon: "👑", name: SHIPPUDEN ? "Hero of the Leaf" : "Hokage", desc: "Watch every canon episode", test: function (s) { return s.canon >= canonEpisodes.length; } },
       { id: P + "believe", icon: "🍥", name: "Believe It!", desc: "Get through all " + TOTAL + " episodes (watched or skipped)", test: function (s) { return s.through >= TOTAL; } }
     ]);
@@ -2291,11 +2434,13 @@
     });
     return { watched: watched.size, canon: myCanon(), longest: st.longest, bestDay: bestDay, rated: Object.keys(ratings).length,
       notes: Object.keys(notes).length, fillerSkipped: fillerSkipped, fillerWatched: fillerWatched, shared: shared,
-      through: watched.size + skipped.size };
+      through: watched.size + skipped.size, cards: CARDS.filter(cardEarned).length,
+      aced: CARDS.filter(function (c) { return profile.quiz[c.id] === 3; }).length };
   }
   var badgesReady = false;
   /** Saves newly earned badges (they stay earned) and announces them, except on startup. */
   function checkBadges() {
+    checkCards();
     if (!profile.badges || typeof profile.badges !== "object") profile.badges = {};
     var s = badgeStats(), fresh = [];
     BADGES.forEach(function (b) {
@@ -2313,10 +2458,10 @@
     return b.arc && prefs.shield && !profile.badges[b.id] && !arcStarted(arcNamed(b.arc)) ? "" : b.name;
   }
   var badgePopTimer = null;
-  function badgePop(list) {
+  function badgePop(list, text) {
     var el = $("badge-pop");
     $("badge-pop-icon").textContent = list[0].icon;
-    $("badge-pop-text").textContent = list.length === 1 ? "Badge earned: " + (badgeName(list[0]) || "a new arc") : list.length + " badges earned";
+    $("badge-pop-text").textContent = text || (list.length === 1 ? "Badge earned: " + (badgeName(list[0]) || "a new arc") : list.length + " badges earned");
     el.hidden = false;
     // a popover sits in the top layer, above any open sheet
     if (el.showPopover) { try { if (!el.matches(":popover-open")) el.showPopover(); } catch (e) { /* not supported */ } }
@@ -2324,6 +2469,184 @@
     buzz([10, 40, 16]);
     clearTimeout(badgePopTimer);
     badgePopTimer = setTimeout(hideBadgePop, 4000);
+  }
+  // ---------- Jutsu cards & arc quizzes ----------
+  // One card per main story arc (data/extras.js). Finishing the arc unlocks the card and its quiz,
+  // three questions about that arc only. Cards stay collected, like badges.
+  var CARDS = (EXTRA.cards || []).map(function (c, i) { return { id: CUR.badgePrefix + "card" + (i + 1), no: i + 1, def: c }; });
+  function cardEarned(c) { return !!profile.cards[c.id]; }
+  /** The arc (every part of it) is finished, and you watched some of it. */
+  function cardReady(c) {
+    var parts = arcsNamed(c.def.arc);
+    return !!parts.length && parts.every(arcDone) && parts.some(function (a) { return a.numbers.some(function (n) { return watched.has(n); }); });
+  }
+  var cardsReady = false, pendingCards = [];
+  function checkCards() {
+    var fresh = CARDS.filter(function (c) { return !cardEarned(c) && cardReady(c); });
+    if (fresh.length) {
+      fresh.forEach(function (c) { profile.cards[c.id] = Date.now(); });
+      saveProfile();
+      if (cardsReady) { pendingCards = pendingCards.concat(fresh); setTimeout(announceCards, 0); } // unless the arc's celebration shows it
+      if ($("cards-sheet").open) renderCards();
+    }
+    cardsReady = true;
+    $("menu-cards-value").textContent = CARDS.filter(cardEarned).length + " of " + CARDS.length;
+  }
+  function announceCards() {
+    if (!pendingCards.length) return;
+    if (!$("badge-pop").hidden) { setTimeout(announceCards, 4300); return; } // after the badge
+    var list = pendingCards;
+    pendingCards = [];
+    badgePop(list.map(function (c) { return { icon: c.def.icon }; }), list.length === 1 ? "Jutsu card unlocked: " + list[0].def.jutsu : list.length + " jutsu cards unlocked");
+  }
+  /** The arc's name, unless the spoiler shield hides an arc you haven't started. */
+  function cardArcName(c) {
+    var first = arcsNamed(c.def.arc)[0];
+    return prefs.shield && !cardEarned(c) && first && !arcStarted(first) ? "a later arc" : c.def.arc;
+  }
+  function mk(tag, cls, text) {
+    var el = document.createElement(tag);
+    if (cls) el.className = cls;
+    if (text != null) el.textContent = text;
+    return el;
+  }
+  function cardEl(c) {
+    var el = mk("div", "jutsu-card");
+    el.appendChild(mk("span", "jc-no", "No. " + c.no));
+    if (!cardEarned(c)) {
+      el.classList.add("locked");
+      el.appendChild(mk("span", "jc-lock", "?"));
+      el.appendChild(mk("span", "jc-arc", "Finish " + cardArcName(c)));
+      el.setAttribute("aria-label", "Card " + c.no + ", locked. Finish " + cardArcName(c) + " to unlock it.");
+      return el;
+    }
+    var d = c.def;
+    el.style.setProperty("--c1", d.colors[0]);
+    el.style.setProperty("--c2", d.colors[1]);
+    el.appendChild(mk("span", "jc-icon", d.icon)).setAttribute("aria-hidden", "true");
+    el.appendChild(mk("span", "jc-name", d.jutsu));
+    el.appendChild(mk("span", "jc-kanji", d.jp)).setAttribute("lang", "ja");
+    el.appendChild(mk("span", "jc-user", d.user));
+    el.appendChild(mk("span", "jc-desc", d.desc));
+    el.appendChild(mk("span", "jc-arc", d.arc.replace("Fourth Shinobi World War: ", "The War: ")));
+    el.setAttribute("role", "img");
+    el.setAttribute("aria-label", "Card " + c.no + ": " + d.jutsu + " (" + d.jp + "), " + d.user + ". " + d.desc + " From " + d.arc + ".");
+    return el;
+  }
+  function quizLabel(c) {
+    var best = profile.quiz[c.id];
+    return best === 3 ? "✓ Quiz aced" : best != null ? "Quiz: " + best + " of 3 · Retry" : "Take the Quiz";
+  }
+  function renderCards() {
+    var have = CARDS.filter(cardEarned).length, aced = CARDS.filter(function (c) { return profile.quiz[c.id] === 3; }).length;
+    $("cards-count").textContent = have + " of " + CARDS.length + " collected" + (have ? " · " + aced + " quiz" + (aced === 1 ? "" : "zes") + " aced" : "");
+    var grid = $("card-grid");
+    grid.textContent = "";
+    CARDS.forEach(function (c, i) {
+      var slot = mk("div", "card-slot");
+      slot.style.setProperty("--i", i);
+      var card = cardEl(c);
+      slot.appendChild(card);
+      if (cardEarned(c)) {
+        card.tabIndex = 0;
+        card.addEventListener("click", function () { replay(card, "spin"); });
+        var q = mk("button", "card-quiz" + (profile.quiz[c.id] === 3 ? " aced" : ""), quizLabel(c));
+        q.type = "button";
+        q.dataset.card = c.id;
+        q.setAttribute("aria-label", c.def.arc + " quiz. " + quizLabel(c));
+        slot.appendChild(q);
+      }
+      grid.appendChild(slot);
+    });
+  }
+  function openCards() {
+    renderCards();
+    openDialog($("cards-sheet"));
+  }
+
+  var quiz = { card: null, i: 0, right: 0, answered: false };
+  function shuffled(list) {
+    var a = list.slice();
+    for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; }
+    return a;
+  }
+  function openQuiz(c) {
+    if (!c || !cardEarned(c)) return;
+    quiz = { card: c, i: 0, right: 0, answered: false, marks: [] };
+    $("quiz-title").textContent = c.def.arc + " Quiz";
+    $("quiz-play").hidden = false;
+    $("quiz-result").hidden = true;
+    renderQuestion();
+    openDialog($("quiz-sheet"));
+  }
+  function renderQuizSteps() {
+    Array.prototype.forEach.call(document.querySelectorAll("#quiz-play .quiz-steps i"), function (dot, k) {
+      dot.className = quiz.marks[k] || (k === quiz.i ? "now" : "");
+    });
+  }
+  function renderQuestion() {
+    var q = quiz.card.def.quiz[quiz.i];
+    quiz.answered = false;
+    $("quiz-step").textContent = "Question " + (quiz.i + 1) + " of " + quiz.card.def.quiz.length;
+    $("quiz-question").textContent = q[0];
+    var box = $("quiz-choices");
+    box.textContent = "";
+    shuffled([1, 2, 3]).forEach(function (k, pos) {
+      var b = mk("button", "quiz-choice", q[k]);
+      b.type = "button";
+      b.style.setProperty("--i", pos);
+      b.addEventListener("click", function () { quizAnswer(b, k === 1, q[1]); });
+      box.appendChild(b);
+    });
+    $("quiz-feedback").textContent = "";
+    $("quiz-feedback").className = "quiz-feedback";
+    $("quiz-next").hidden = true;
+    renderQuizSteps();
+    if (!reduceMotion()) replay(box, "deal");
+  }
+  function quizAnswer(btn, right, answer) {
+    if (quiz.answered) return;
+    quiz.answered = true;
+    Array.prototype.forEach.call($("quiz-choices").children, function (b) {
+      b.disabled = true;
+      if (b.textContent === answer) b.classList.add("right");
+    });
+    if (!right) btn.classList.add("wrong");
+    else quiz.right++;
+    quiz.marks[quiz.i] = right ? "right" : "wrong";
+    renderQuizSteps();
+    $("quiz-feedback").textContent = right ? "Correct!" : "Not quite. It's " + answer + ".";
+    $("quiz-feedback").className = "quiz-feedback " + (right ? "good" : "bad");
+    buzz(right ? 12 : [20, 40, 20]);
+    var last = quiz.i === quiz.card.def.quiz.length - 1;
+    $("quiz-next").textContent = last ? "See Your Score" : "Next Question";
+    $("quiz-next").hidden = false;
+    $("quiz-next").focus();
+  }
+  function quizNext() {
+    if (!quiz.answered) return;
+    quiz.i++;
+    if (quiz.i < quiz.card.def.quiz.length) { renderQuestion(); $("quiz-choices").firstChild.focus(); return; }
+    var c = quiz.card, score = quiz.right, total = c.def.quiz.length;
+    if (!(profile.quiz[c.id] >= score)) { profile.quiz[c.id] = score; saveProfile(); }
+    $("quiz-play").hidden = true;
+    $("quiz-result").hidden = false;
+    var sc = $("quiz-score");
+    sc.textContent = "";
+    for (var k = 0; k < total; k++) {
+      var star = mk("span", "quiz-star" + (k < score ? " on" : ""), k < score ? "★" : "☆");
+      star.style.setProperty("--i", k);
+      sc.appendChild(star);
+    }
+    sc.setAttribute("aria-label", score + " of " + total + " right");
+    sc.setAttribute("role", "img");
+    $("quiz-verdict").textContent = score === total ? "Perfect! You were paying attention." : score === total - 1 ? score + " of " + total + ". So close: one more go?"
+      : score ? score + " of " + total + ". Maybe a quick rewatch?" : "0 of " + total + ". Were you watching the filler instead?";
+    $("quiz-again").hidden = score === total;
+    if (score === total) { replay($("quiz-result"), "aced"); buzz([10, 40, 16]); }
+    checkBadges();
+    if ($("cards-sheet").open) renderCards();
+    $("quiz-done").focus();
   }
   function hideBadgePop() {
     var el = $("badge-pop");
@@ -2334,6 +2657,8 @@
     var r = myRank();
     $("rank-name").textContent = RANKS[r].name;
     $("rank-chip").dataset.rank = r;
+    var col = hbColor(myHeadband());
+    if (col) $("rank-chip").style.setProperty("--band", col); else $("rank-chip").style.removeProperty("--band");
     $("rank-chip").setAttribute("aria-label", "Rank: " + RANKS[r].name + ", " + badgeCount() + " badges. Open Rank and Badges");
     $("menu-rank-value").textContent = RANKS[r].name;
   }
@@ -2364,11 +2689,12 @@
     $("rank-people").hidden = !people.length;
     var list = $("rank-people-list");
     list.textContent = "";
-    if (people.length) [{ name: "You", c: c, b: badgeCount() }].concat(people.map(function (m) { return { name: m.name, c: memberCanon(m), b: m.b }; }))
+    if (people.length) [{ name: "You", c: c, b: badgeCount(), hb: myHeadband() }].concat(people.map(function (m) { return { name: m.name, c: memberCanon(m), b: m.b, hb: m.hb }; }))
       .forEach(function (p) {
         var row = document.createElement("div");
         row.className = "row";
-        var l = document.createElement("span"); l.className = "row-label"; l.textContent = p.name;
+        var l = document.createElement("span"); l.className = "row-label person-hb"; l.textContent = p.name;
+        l.insertBefore(miniHeadband(p.hb || { v: "leaf", c: "rank", r: false }, rankFor(p.c)), l.firstChild);
         var v = document.createElement("span"); v.className = "row-value";
         v.textContent = RANKS[rankFor(p.c)].name + (typeof p.b === "number" ? " · " + plural(p.b, "badge") : "");
         row.appendChild(l); row.appendChild(v); list.appendChild(row);
@@ -2432,15 +2758,16 @@
     $("race").hidden = !people.length;
     if (!people.length) return;
     var mine = myCanon(), total = canonEpisodes.length;
-    var rows = [{ name: "You", c: mine, me: true }].concat(people.map(function (m) { return { name: m.name, c: memberCanon(m) }; }));
+    var rows = [{ name: "You", c: mine, me: true, hb: myHeadband() }].concat(people.map(function (m) { return { name: m.name, c: memberCanon(m), hb: m.hb }; }));
     var box = $("race-rows");
-    var key = rows.map(function (p) { return p.name; }).join("\n");
+    var key = rows.map(function (p) { return p.name + " " + (p.hb ? hbCode(p.hb) : "") + " " + rankFor(p.c); }).join("\n");
     if (box.dataset.key !== key) { // someone joined, left or changed their name: rebuild
       box.dataset.key = key;
       box.textContent = "";
       rows.forEach(function (p) {
         var row = document.createElement("span"); row.className = "race-row" + (p.me ? " me" : "");
         var name = document.createElement("span"); name.className = "race-name"; name.textContent = p.name;
+        name.insertBefore(miniHeadband(p.hb || { v: "leaf", c: "rank", r: false }, rankFor(p.c)), name.firstChild);
         var track = document.createElement("span"); track.className = "race-track";
         var fill = document.createElement("span"); fill.className = "race-fill"; fill.style.width = "0%";
         track.appendChild(fill);
@@ -2777,10 +3104,11 @@
     ctx.stroke(path);
     ctx.restore();
   }
-  function drawHeadband(ctx, cx, cy, w, rank) {
+  function drawHeadband(ctx, cx, cy, w, rank, hb) {
+    hb = hb || myHeadband();
     var bandH = w * 0.32, pw = w * 0.58, ph = w * 0.42;
     var band = ctx.createLinearGradient(0, cy - bandH / 2, 0, cy + bandH / 2);
-    var c = RANK_BANDS[rank] || RANK_BANDS[1];
+    var c = hbColor(hb) || RANK_BANDS[rank] || RANK_BANDS[1];
     band.addColorStop(0, c); band.addColorStop(1, "rgba(0,0,0,0.35)");
     ctx.save();
     ctx.shadowColor = "rgba(0,0,0,0.25)"; ctx.shadowBlur = w * 0.06; ctx.shadowOffsetY = w * 0.02;
@@ -2792,7 +3120,21 @@
     plate.addColorStop(0, "#fbfcfd"); plate.addColorStop(0.45, "#d5dbe2"); plate.addColorStop(1, "#9aa4b0");
     rr(ctx, cx - pw / 2, cy - ph / 2, pw, ph, ph * 0.2); ctx.fillStyle = plate; ctx.fill();
     ctx.restore();
-    paintLeaf(ctx, cx - ph * 0.36, cy - ph * 0.36, ph * 0.72, "#3b424b", ph * 0.05);
+    if (hb.v === "leaf" || !window.Path2D) paintLeaf(ctx, cx - ph * 0.36, cy - ph * 0.36, ph * 0.72, "#3b424b", ph * 0.05);
+    else {
+      ctx.save();
+      ctx.translate(cx - ph * 0.36, cy - ph * 0.36);
+      ctx.scale(ph * 0.72 / 100, ph * 0.72 / 100);
+      ctx.strokeStyle = "#3b424b"; ctx.lineWidth = 7; ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.stroke(new Path2D(HB_PATHS[hb.v]));
+      ctx.restore();
+    }
+    if (hb.r) { // a rogue ninja's scratch
+      ctx.save();
+      ctx.strokeStyle = "#3b424b"; ctx.lineWidth = ph * 0.06; ctx.lineCap = "round";
+      ctx.beginPath(); ctx.moveTo(cx - pw * 0.42, cy + ph * 0.05); ctx.lineTo(cx + pw * 0.42, cy - ph * 0.08); ctx.stroke();
+      ctx.restore();
+    }
   }
   /** Background, logo and link shared by every card. */
   function drawFrame(ctx, col) {
@@ -2982,7 +3324,7 @@
   function exportBackup() {
     saveWatched(); savePersonal(); save(STORAGE.notes, notes); // everything on disk is current
     var data = Object.assign({ app: "naruto-filler-guide", backup: 2, exported: new Date().toISOString(), name: profile.name || "",
-      badges: profile.badges || {} }, showBackup(SHOWS.naruto));
+      badges: profile.badges || {}, cards: profile.cards || {}, quiz: profile.quiz || {}, headband: profile.headband || null }, showBackup(SHOWS.naruto));
     if (SHOWS.shippuden) data.shows = { shippuden: showBackup(SHOWS.shippuden) };
     var file = "naruto-filler-backup-" + new Date().toISOString().slice(0, 10) + ".json";
     var blob = new Blob([JSON.stringify(data, null, 1)], { type: "application/json" });
@@ -3025,7 +3367,9 @@
       pendingRestore = {
         cur: parts[SHOW] || null, other: OTHER && parts[OTHER.id] || null, // a backup from before Shippūden leaves it alone
         name: typeof d.name === "string" ? d.name.slice(0, 30) : "", exported: d.exported,
-        badges: d.badges && typeof d.badges === "object" ? d.badges : {}
+        badges: d.badges && typeof d.badges === "object" ? d.badges : {},
+        cards: d.cards && typeof d.cards === "object" ? d.cards : {}, quiz: d.quiz && typeof d.quiz === "object" ? d.quiz : {},
+        headband: d.headband || null
       };
       function summary(p) {
         return p.watched.length + " watched, " + p.skipped.length + " skipped, " +
@@ -3101,6 +3445,17 @@
       var t = r.badges[id];
       if (typeof t === "number" && t <= Date.now() && /^[a-z0-9-]{2,24}$/.test(id) && !(profile.badges[id] <= t)) profile.badges[id] = t; // both shows' badges
     });
+    // cards stay collected (earliest date), quiz scores keep the best, and a headband fills in if you have none
+    Object.keys(all.cards).forEach(function (id) {
+      var t = all.cards[id];
+      if (typeof t === "number" && t <= Date.now() && /^[a-z0-9-]{2,24}$/.test(id) && !(profile.cards[id] <= t)) profile.cards[id] = t;
+    });
+    Object.keys(all.quiz).forEach(function (id) {
+      var v = all.quiz[id];
+      if (Number.isInteger(v) && v >= 0 && v <= 3 && /^[a-z0-9-]{2,24}$/.test(id) && !(profile.quiz[id] >= v)) profile.quiz[id] = v;
+    });
+    if (!profile.headband && cleanHeadband(all.headband)) profile.headband = cleanHeadband(all.headband);
+    saveProfile();
     if (!profile.name && r.name) { profile.name = r.name; saveProfile(); renderName(); }
     savePersonal();
     for (var i = 0; i < TOTAL; i++) syncRow(i);
@@ -3223,6 +3578,9 @@
     $("ep-sheet-desc").textContent = ep.desc || "";
     $("ep-sheet-desc").classList.toggle("is-hidden-title", hideTitle);
     $("ep-sheet-desc").setAttribute("aria-hidden", String(hideTitle));
+    var why = mustWatch(n), seen = watched.has(n) || skipped.has(n);
+    $("ep-sheet-must").hidden = !why;
+    $("ep-sheet-must-why").textContent = !why ? "" : seen ? why : "Fans call this one a must-watch. Why? You'll see once you've watched it.";
     $("ep-sheet-arc").textContent = ep.arc;
     $("ep-sheet-arc").classList.toggle("is-hidden-title", hideTitle && !arcStarted(arcOf[n - 1]));
     $("ep-sheet-op").textContent = songText("op", n);
@@ -3639,6 +3997,20 @@
     });
     $("restore-yes").addEventListener("click", applyRestore);
     $("celebrate-ok").addEventListener("click", function () { closeDialog($("celebrate-sheet")); });
+    $("celebrate-quiz").addEventListener("click", function () { openQuiz(celebrateCard); });
+    $("menu-cards").addEventListener("click", openCards);
+    $("menu-headband").addEventListener("click", openHeadband);
+    $("rank-headband").addEventListener("click", openHeadband);
+    $("hb-villages").addEventListener("click", function (e) { var b = e.target.closest("[data-v]"); if (b) setHeadband({ v: b.dataset.v }); });
+    $("hb-colors").addEventListener("click", function (e) { var b = e.target.closest("[data-c]"); if (b) setHeadband({ c: b.dataset.c }); });
+    $("hb-rogue").addEventListener("change", function () { setHeadband({ r: $("hb-rogue").checked }); });
+    $("card-grid").addEventListener("click", function (e) {
+      var b = e.target.closest(".card-quiz");
+      if (b) openQuiz(CARDS.filter(function (c) { return c.id === b.dataset.card; })[0]);
+    });
+    $("quiz-next").addEventListener("click", quizNext);
+    $("quiz-again").addEventListener("click", function () { openQuiz(quiz.card); });
+    $("quiz-done").addEventListener("click", function () { if (CARDS.length) openCards(); else closeDialog($("quiz-sheet")); });
     $("startup-animation").checked = prefs.splash !== false;
     $("startup-animation").addEventListener("change", function () {
       prefs.splash = $("startup-animation").checked;
@@ -3765,6 +4137,7 @@
     var mine = { r: r, f: f, n: JSON.parse(JSON.stringify(notes)) };
     if (profile[LAST] && profile[LAST].n) mine.last = { n: profile[LAST].n, at: profile[LAST].at };
     var out = { name: (profile.name || "").trim().slice(0, 30) || "Someone", b: badgeCount() };
+    if (profile.headband) out.hb = hbCode(myHeadband()); // your headband, next to your name for everyone
     if (CUR.detailsKey) out[CUR.detailsKey] = mine; // Shippūden's details sit in their own field
     else Object.assign(out, mine);
     return out;
@@ -3803,6 +4176,7 @@
       }
       clean.n = cleanNotes(d.n);
       clean.b = Number.isInteger(m.b) && m.b >= 0 && m.b <= 100 ? m.b : null;
+      clean.hb = parseHb(m.hb);
       clean.p = cleanProgress(m[CUR.progressKey], TOTAL);
       clean.op = OTHER ? cleanProgress(m[OTHER.progressKey], OTHER.episodes.length) : {}; // their other show (for streaks)
       clean.id = id;
@@ -4509,4 +4883,5 @@
   init();
 })(EPISODES, SONGS,
   typeof SHIPPUDEN_EPISODES !== "undefined" ? SHIPPUDEN_EPISODES : null,
-  typeof SHIPPUDEN_SONGS !== "undefined" ? SHIPPUDEN_SONGS : null);
+  typeof SHIPPUDEN_SONGS !== "undefined" ? SHIPPUDEN_SONGS : null,
+  typeof EXTRAS !== "undefined" ? EXTRAS : null);

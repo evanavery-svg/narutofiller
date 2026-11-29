@@ -183,7 +183,7 @@
         <div id="deck-cloak" class="deck-cloak" data-tails="0" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <div class="deck-top">
           <span id="deck-arc" class="deck-arc"></span>
-          <span id="deck-kind" class="deck-kind"></span>
+          <span class="deck-chips"><span id="deck-must" class="deck-must" hidden>Must-watch</span><span id="deck-kind" class="deck-kind"></span></span>
         </div>
         <button type="button" id="deck-find" class="deck-body">
           <span id="deck-label" class="deck-label">Up next</span>
@@ -268,6 +268,16 @@
         <button type="button" id="menu-wrapped" class="row row-button">
           <span class="row-icon purple"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>
           <span id="menu-wrapped-label" class="row-label">Your Naruto Wrapped</span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" id="menu-cards" class="row row-button">
+          <span class="row-icon orange"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5.5" width="11" height="15" rx="2" transform="rotate(-8 8.5 13)"/><rect x="10" y="3.5" width="11" height="15" rx="2" transform="rotate(8 15.5 11)"/></svg></span>
+          <span class="row-label">Jutsu Cards <span id="menu-cards-value" class="row-sub"></span></span>
+          <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
+        </button>
+        <button type="button" id="menu-headband" class="row row-button">
+          <span class="row-icon blue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 10h20v5H2z"/><rect x="7.5" y="8.5" width="9" height="8" rx="1.5"/></svg></span>
+          <span class="row-label">Your Headband</span>
           <svg class="chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg>
         </button>
         <button type="button" id="menu-calendar" class="row row-button">
@@ -461,6 +471,7 @@
       </div>
       <p id="ep-sheet-name" class="ep-sheet-name"></p>
       <p id="ep-sheet-desc" class="ep-sheet-desc"></p>
+      <p id="ep-sheet-must" class="ep-sheet-must" hidden><span class="must-badge">Must-watch</span> <span id="ep-sheet-must-why"></span></p>
       <button type="button" id="ep-sheet-reveal" class="link-button reveal-button" hidden>Show title and summary</button>
       <div class="segmented ep-state" id="ep-sheet-state" role="radiogroup" aria-label="Status">
         <button type="button" role="radio" data-state="none">Not Watched</button>
@@ -532,10 +543,72 @@
     <div class="sheet-inner celebrate-inner">
       <div id="celebrate-emoji" class="celebrate-emoji" aria-hidden="true">🎉</div>
       <div id="celebrate-rank" class="rank-emblem big" aria-hidden="true" hidden></div>
+      <div id="celebrate-card" class="celebrate-card" hidden></div>
       <h2 id="celebrate-title" class="sheet-title" tabindex="-1"></h2>
       <p id="celebrate-text" class="celebrate-text"></p>
       <button type="button" id="celebrate-ok" class="button-filled">Nice!</button>
+      <button type="button" id="celebrate-quiz" class="button-tinted" hidden>Take the Arc Quiz</button>
       <button type="button" id="celebrate-share" class="button-plain" hidden>Share</button>
+    </div>
+  </dialog>
+
+  <!-- ===== Jutsu cards: one per main story arc, unlocked by finishing it ===== -->
+  <dialog id="cards-sheet" class="sheet tall" aria-labelledby="cards-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="cards-title" class="sheet-title" tabindex="-1">Jutsu Cards</h2>
+        <button type="button" class="sheet-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <p id="cards-count" class="cards-count"></p>
+      <div id="card-grid" class="card-grid"></div>
+      <p class="footnote cal-note">Finish a story arc to unlock its card and its quiz: three questions about that arc only, never anything later. Cards stay collected even if you unmark episodes later.</p>
+    </div>
+  </dialog>
+
+  <!-- ===== Arc quiz ===== -->
+  <dialog id="quiz-sheet" class="sheet" aria-labelledby="quiz-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="quiz-title" class="sheet-title" tabindex="-1">Arc Quiz</h2>
+        <button type="button" class="sheet-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div id="quiz-play">
+        <div class="quiz-steps" aria-hidden="true"><i></i><i></i><i></i></div>
+        <p id="quiz-step" class="quiz-step"></p>
+        <p id="quiz-question" class="quiz-question"></p>
+        <div id="quiz-choices" class="quiz-choices"></div>
+        <p id="quiz-feedback" class="quiz-feedback" role="status" aria-live="polite"></p>
+        <button type="button" id="quiz-next" class="button-filled" hidden>Next Question</button>
+      </div>
+      <div id="quiz-result" class="quiz-result" hidden>
+        <div id="quiz-score" class="quiz-score"></div>
+        <p id="quiz-verdict" class="quiz-verdict"></p>
+        <button type="button" id="quiz-done" class="button-filled">Done</button>
+        <button type="button" id="quiz-again" class="button-plain">Try Again</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ===== Your headband ===== -->
+  <dialog id="headband-sheet" class="sheet" aria-labelledby="headband-title">
+    <div class="sheet-inner">
+      <div class="sheet-head">
+        <h2 id="headband-title" class="sheet-title" tabindex="-1">Your Headband</h2>
+        <button type="button" class="sheet-close" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div id="hb-preview" class="rank-emblem big hb-preview" aria-hidden="true"></div>
+      <p id="hb-desc" class="hb-desc" role="status" aria-live="polite"></p>
+      <h3 class="sheet-subtitle">Village</h3>
+      <div id="hb-villages" class="hb-villages" role="radiogroup" aria-label="Village symbol"></div>
+      <h3 class="sheet-subtitle">Cloth</h3>
+      <div id="hb-colors" class="hb-colors" role="radiogroup" aria-label="Cloth color"></div>
+      <div class="group">
+        <label class="row">
+          <span class="row-label">Rogue ninja <span class="row-sub">A scratch through the symbol</span></span>
+          <input type="checkbox" id="hb-rogue" class="switch" role="switch">
+        </label>
+      </div>
+      <p class="footnote cal-note">Your headband shows on your rank, your share images and, on a shared list, next to your name for everyone. "Rank" keeps the cloth color changing as you rank up.</p>
     </div>
   </dialog>
 
@@ -600,6 +673,7 @@
       </div>
       <div class="rank-hero">
         <div id="rank-emblem" class="rank-emblem" aria-hidden="true"></div>
+        <button type="button" id="rank-headband" class="link-button rank-headband">Customize Headband</button>
         <p id="rank-title" class="rank-title"></p>
         <p id="rank-next" class="rank-next"></p>
         <div class="progress-track rank-track"><div id="rank-bar" class="progress-bar" role="progressbar" aria-label="Progress to the next rank" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
@@ -756,6 +830,7 @@
 
   <script src="./data/episodes.js"></script>
   <script src="./data/shippuden.js"></script>
+  <script src="./data/extras.js"></script>
   <script src="./firebase-config.js"></script>
   <script src="./app.js"></script>
 </body>
